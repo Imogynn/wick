@@ -15,6 +15,7 @@ class BootScene extends Phaser.Scene {
     SophieArt.build(this); SophieArt.buildBig(this); WizardArt.build(this); WizardArt.buildBig(this); GiftArt.build(this); EasterArt.build(this);
     CharArt.buildBig(this); PropArt.buildBig(this);
     this.makeAnims();
+    for (const e of ['setdata', 'changedata-collected']) this.registry.events.on(e, (_, a, b) => { if (e !== 'setdata') Keepsakes.add(a); else if (a === 'collected') Keepsakes.add(b); });
     this.scene.start('Title');
   }
 

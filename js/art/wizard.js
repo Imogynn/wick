@@ -100,13 +100,13 @@ const WizardArt = (() => {
     else if (i === 2) { line(c, [[0.6, -6], [0, 1.2]], 4.6, INK); blob(c, -0.2, 5.6, 2.5, 2.5, INK); line(c, [[0.6, -6], [0, 1.2]], 2.6, col); blob(c, -0.2, 5.6, 1.5, 1.5, col); }
     else { const p = []; for (let k = 0; k < 20; k++) p.push([cos(k * 0.5) * k * 0.33, sin(k * 0.5) * k * 0.33]); line(c, p, 3, INK); line(c, p, 1.5, col); }
   }
-  // his spare hand, a glove with nobody in it, facing right. 0 open, 1 wiggling, 2 fist, 3 pointing, 4 about to snap, 5 thumb up, 6 claw, 7-12 twiddling its thumb
-  function hand(c, i) {
-    const W = '#f6f0ff', D = '#b9a6ec', seg = (pts, w) => { line(c, pts, w + 0.1, D); line(c, pts.map(([x, y]) => [x - 0.1, y - 0.25]), w - 0.5, W); }, F = [[[1.4, -2.4], [3.6, -3.9]], [[1.9, -1], [5, -1.5]], [[1.9, 0.6], [5, 0.9]], [[1.4, 2], [3.8, 3]]], curl = (k, x = 2.6) => seg([[1.2, -2 + k * 1.35], [x, -2.1 + k * 1.4], [x - 0.9, -1.5 + k * 1.4]], 1.5);
-    poly(c, [[-5.4, -2.5], [-2.4, -1.9], [-2.4, 1.9], [-5.4, 2.5], [-4.7, 0]], '#4c46b4'); line(c, [[-2.7, -2], [-2.7, 2]], 1, '#ffd25a'); blob(c, 0, 0, 2.9, 2.8, rad(c, -0.8, -1, 4, [[0, '#ffffff'], [0.6, W], [1, D]]));
-    if (i === 0) F.forEach(p => seg(p, 1.5)); if (i === 1) F.forEach(([a, b], k) => seg([a, [b[0] - (k % 2 ? 1.3 : 0), b[1] + (k % 2 ? 1 : -0.7)]], 1.5)); if (i === 2 || i === 5 || i > 6) [0, 1, 2, 3].forEach(k => curl(k)); if (i === 3) { seg([[1.4, -1.6], [6.6, -1.7]], 1.7); [1, 2, 3].forEach(k => curl(k)); }
+  // his spare hand, a glove with nobody in it, facing right. 0 open, 1 wiggling, 2 fist, 3 pointing, 4 about to snap, 5 thumb up, 6 claw, 7-12 twiddling its thumb, 13 scissors
+  function hand(c, i, [W, D, hi, cuff, band, mark] = ['#f6f0ff', '#b9a6ec', '#ffffff', '#4c46b4', '#ffd25a', '#c8b4ff']) {
+    const  seg = (pts, w) => { line(c, pts, w + 0.1, D); line(c, pts.map(([x, y]) => [x - 0.1, y - 0.25]), w - 0.5, W); }, F = [[[1.4, -2.4], [3.6, -3.9]], [[1.9, -1], [5, -1.5]], [[1.9, 0.6], [5, 0.9]], [[1.4, 2], [3.8, 3]]], curl = (k, x = 2.6) => seg([[1.2, -2 + k * 1.35], [x, -2.1 + k * 1.4], [x - 0.9, -1.5 + k * 1.4]], 1.5);
+    poly(c, [[-5.4, -2.5], [-2.4, -1.9], [-2.4, 1.9], [-5.4, 2.5], [-4.7, 0]], cuff); line(c, [[-2.7, -2], [-2.7, 2]], 1, band); blob(c, 0, 0, 2.9, 2.8, rad(c, -0.8, -1, 4, [[0, hi], [0.6, W], [1, D]]));
+    if (i === 0) F.forEach(p => seg(p, 1.5)); if (i === 1) F.forEach(([a, b], k) => seg([a, [b[0] - (k % 2 ? 1.3 : 0), b[1] + (k % 2 ? 1 : -0.7)]], 1.5)); if (i === 13) { seg([[1.4, -1.8], [6, -3.9]], 1.6); seg([[1.9, -0.4], [6.4, 0.1]], 1.6); curl(2); curl(3); } else if (i === 2 || i === 5 || i > 6) [0, 1, 2, 3].forEach(k => curl(k)); if (i === 3) { seg([[1.4, -1.6], [6.6, -1.7]], 1.7); [1, 2, 3].forEach(k => curl(k)); }
     if (i === 4) { seg([[1.2, -1.8], [3.6, -3.4], [4.4, -1.4]], 1.5); seg([[1.6, -0.6], [4, -1.6], [4.3, 0]], 1.5); curl(2); curl(3); } if (i === 6) F.forEach(([a, b]) => seg([a, [b[0], b[1] * 1.15], [b[0] + 0.8, b[1] * 0.6]], 1.5));
-    const th = i > 6 ? [0.6 + cos((i - 7) / 6 * TAU) * 1.9, -4.6 + sin((i - 7) / 6 * TAU) * 1.3] : i === 5 ? [0, -6.4] : i === 2 ? [1.8, -1.6] : i === 3 ? [1.6, -3.2] : i === 4 ? [3.8, -1.2] : [0.4, -5]; seg([[-1, -1.6], [th[0] * 0.3 - 0.6, th[1] * 0.6], th], 1.7); star(c, -0.4, 0.5, 1.1, '#c8b4ff');
+    const th = i === 13 ? [1.9, 0.9] : i > 6 ? [0.6 + cos((i - 7) / 6 * TAU) * 1.9, -4.6 + sin((i - 7) / 6 * TAU) * 1.3] : i === 5 ? [0, -6.4] : i === 2 ? [1.8, -1.6] : i === 3 ? [1.6, -3.2] : i === 4 ? [3.8, -1.2] : [0.4, -5]; seg([[-1, -1.6], [th[0] * 0.3 - 0.6, th[1] * 0.6], th], 1.7); if (mark) star(c, -0.4, 0.5, 1.1, mark);
   }
   function carny(c, i) {
     if (i === 0) { [-3.6, 3.6].forEach(x => { blob(c, x, -3.9, 2, 2, '#a8683a'); blob(c, x, -3.9, 1, 1, '#f0c8a0'); }); blob(c, 0, 0, 5.6, 5.1, '#b87844'); blob(c, 0, 1.8, 2.6, 2, '#f4d8b4'); blob(c, 0, 0.9, 1, 0.7, '#2a1610'); [-2, 2].forEach(x => blob(c, x, -1, 0.7, 0.8, '#2a1610')); soft(c, [[0, 5.2], [-3.4, 3.8], [-3.2, 6.8]], '#ff4a5a'); soft(c, [[0, 5.2], [3.4, 3.8], [3.2, 6.8]], '#ff4a5a'); }
@@ -121,7 +121,9 @@ const WizardArt = (() => {
     build(s) {
       Paint.sheet(s, 'wiz', 36, 32, COUNT, frame, { ox: 18, oy: 29, rim: 0.55, outline: 0.42, shade: 0.3 });
       Paint.sheet(s, 'wild', 16, 14, 8, wild, { ox: 8, oy: 7, outline: 0.3, hd: 6 }); Paint.sheet(s, 'brawl', 112, 106, 4, brawl, { ox: 56, oy: 53, hd: 4 }); Paint.sheet(s, 'oof', 18, 18, 4, oof, { ox: 9, oy: 9, hd: 6 }); Paint.sheet(s, 'carny', 20, 22, 7, carny, { ox: 10, oy: 11, outline: 0.45, hd: 6 });
-      Paint.sheet(s, 'hand', 18, 16, 13, hand, { ox: 8, oy: 9, hd: 8, outline: 0.4 });
+      Paint.sheet(s, 'hand', 18, 16, 14, (c, i) => hand(c, i), { ox: 8, oy: 9, hd: 8, outline: 0.4 });
+      // Sophie's, for when they play: rock, paper, scissors
+      Paint.sheet(s, 'mitt', 18, 16, 3, (c, i) => hand(c, [2, 0, 13][i], ['#f6cfae', '#b87f5c', '#ffe6cf', '#2f7f86', '#e8c27a']), { ox: 8, oy: 9, hd: 8, outline: 0.4 });
       Paint.sheet(s, 'streamer', 62, 14, 8, (c, f) => { const p = []; for (let x = 0; x <= 60; x += 1) p.push([x, sin(x * 0.42 - f / 8 * TAU) * (2.8 + x * 0.03) * Math.min(1, x / 12)]); line(c, p, 1.5, '#ffffff'); }, { ox: 1, oy: 7, hd: 5 }); Paint.image(s, 'blush', 7, 4, c => { [-1.9, 1.9].forEach(x => blob(c, x, 0, 1.4, 0.95, 'rgba(255,70,90,.8)')); }, { ox: 3.5, oy: 2, hd: 8 });
       Paint.image(s, 'iceblock', 24, 26, c => { rr(c, -10, -24, 20, 24, 3, lin(c, -10, -24, 10, 0, ['rgba(220,248,255,.75)', 'rgba(110,190,250,.45)', 'rgba(190,236,255,.7)'])); line(c, [[-7, -20], [-7, -11]], 1.2, 'rgba(255,255,255,.9)'); line(c, [[-4, -21], [-4, -18]], 1, 'rgba(255,255,255,.8)'); line(c, [[3, -5], [6, -9], [5, -13]], 0.5, 'rgba(255,255,255,.7)'); }, { ox: 12, oy: 25, hd: 5 });
       Paint.image(s, 'splat', 18, 16, c => { [[0, 0, 5], [-4, -2, 2.6], [4, -1.6, 2.8], [2.4, 3.4, 2.4], [-3, 3.4, 2.6], [0, -4, 2.6], [-6.6, 1.6, 1.2], [6.8, 3, 1]].forEach(([x, y, r]) => blob(c, x, y, r, r * 0.9, '#fffaf0')); blob(c, 1.4, -1, 1.2, 1.1, '#e03a3a'); soft(c, [[-3, 1], [-1, 2.4], [0.4, 1]], '#d89a4a'); }, { ox: 9, oy: 8, outline: 0.3, hd: 6 });

@@ -155,7 +155,7 @@ class Wizard {
   // runs whoever is on the field: a fair doesn't pack up because he sat down
   update(time, dt) {
     if (this.wait) { this.glitter(this.wait.x + Phaser.Math.Between(-7, 7), this.wait.y + Phaser.Math.Between(-9, 9), 0xc8b0ff, 1); this.glitter(this.p.x + Phaser.Math.Between(-7, 7), this.p.y + Phaser.Math.Between(-8, 8), 0xc8b0ff, 1); if (time > this.wait.at) this.land(); }
-    if (this.whirl) this.spin(time); this.hand.update(time, dt, this.p.wizard && !this.p.dead);
+    if (this.whirl) this.spin(time); this.hand.update(time, dt, !this.p.dead);
     this.iced = this.iced.filter(q => { if (!q.e.active || !q.e.alive || time > q.until) { if (q.top) { this.s.shockring(q.im.x, q.im.y - 8, 0xbfefff, 0.5); this.glitter(q.im.x, q.im.y - 8, 0xbfefff, 9); } q.im.destroy(); return false; } q.im.setPosition(q.e.x, q.top ? q.e.body.bottom + 1 : q.e.body.top + 4); return true; });
     this.flies = this.flies.filter(b => { const t = (time - b.born) / 1000; const life = WIZARD.flutter.life; let e = b.foe; if (!e || !e.alive) { const d = q => Math.hypot(q.x - this.p.x, q.y - this.p.y); e = b.foe = this.s.enemyGroup.getChildren().filter(q => q.alive).sort((m, n) => d(n) - d(m))[0]; }
       // in no hurry at all, and by no means in a straight line, it makes for whoever is furthest away

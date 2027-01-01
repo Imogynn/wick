@@ -45,6 +45,8 @@ The other two tag along behind, following your footsteps. They don't fight and c
 - **Sophie**: kicks a ball through up to six clicks, runs up walls, climbs, dashes, and has a cricket bat with teeth. Right click is pure joy.
 - **The Wizard**: wild magic that might be a bolt, fire, ice, a pie, a stuffed animal, a faceful of confetti (baffles monsters) or a firework (shows hidden sweets and ledges for a few seconds). Right click teleports, mostly. Both buttons at once call a whirlwind full of fairground. Tune him at the top of `js/entities/Wizard.js`. His spare hand fetches sweets and lights torches close by, and points towards hidden things nobody can see.
 
+The wizard's mage hand stays out while he's following along. It only fetches sweets and lights torches when you're playing him, but it still points at things and fidgets. Stand still for a few seconds and it plays rock-paper-scissors with Sophie. It sometimes cheats.
+
 ## The Unwrapping
 
 After the star goes on the tree there's a thirty-second mini game: a bright hall with hundreds of presents. Touch or hit as many as you can. Add `?party` to the address to go straight to it. Tune it at the top of `js/entities/Presents.js`.
@@ -58,6 +60,10 @@ The first postcard. It arrives on the Christmas ending (press E or click it). Fo
 Three daylight levels with dark rabbit holes under them, then a boss. Painted eggs hide in bushes, pots, molehills and stumps: the egg at the top right warms up as you get close, and any shot turns a hiding place out (some are empty, some are occupied). Down a burrow, eggs stay hidden until a torch is lit. Free the bunnies from baskets, ribbons and toffee, and they come and help at the end. Each level has a shell game: watch the golden egg, then shoot the one it's in.
 
 The boss is the Eyester Egg (`js/entities/Boss.js`). Nothing gets through his bubble, so dodge until it pops, then hit him while he's dizzy. Between rounds he has a soda and sends his staff. He works for a Mr. Big.
+
+He also leaves soda cups with rude notes on them (`note` objects with a `text` property). Read one, step away, and watch the hills.
+
+Stuffies, bunnies and golden eggs you've found move in on the title screen. They're remembered in the browser (`Keepsakes` in `js/config.js`).
 
 Jumps forgive a little everywhere: a later jump off an edge, a short float at the top, a nudge round a corner you bump, a hand up when you just miss a ledge. See `TUNE` in `js/config.js`.
 

@@ -99,7 +99,7 @@ class GameScene extends Phaser.Scene {
         case 'secret': this.secrets.add(o, prop(o, 'treat')); break;
         case 'musicbox': this.secrets.hang(o); break;
         case 'simon': simonAt = o; break;
-        case 'eggs': case 'nest': case 'bunny': case 'carrots': case 'roller': case 'marsh': case 'bun': case 'shell': case 'boss': if (this.kit) this.kit.add(type, o, prop); break;
+        case 'eggs': case 'nest': case 'bunny': case 'carrots': case 'roller': case 'marsh': case 'bun': case 'shell': case 'note': case 'boss': if (this.kit) this.kit.add(type, o, prop); break;
         case 'slime': this.slimeObj = { x: o.x, speed: prop(o, 'speed') || 26 }; break;
       }
     }
@@ -121,7 +121,7 @@ class GameScene extends Phaser.Scene {
     this.player = new Player(this, spawn.x, spawn.y);
     this.player.setCollideWorldBounds(true);
     this.socks = new Stockings(this, this.stockings); this.sight = new DarkSight(this); this.banter = new Banter(this); this.swapCd = 0;
-    this.player.swap(this.registry.get('hero') || 'wick'); this.friends = new Friends(this);
+    this.player.swap(this.registry.get('hero') || 'wick'); this.friends = new Friends(this); this.player.wiz = this.player.wiz || new Wizard(this.player);
     if (this.useLights) { this.playerLight = this.lights.addLight(spawn.x, spawn.y, 112, 0xaab4cc, 0.72); this.glowFor(); }
     for (const t of this.torches) if (Math.abs(t.x - spawn.x) < 110) this.lightTorch(t, true);
     if (this.slimeObj) this.setupSlime();
@@ -505,7 +505,7 @@ class GameScene extends Phaser.Scene {
     }
     this.items = this.items.filter(i => i.active);
 
-    const sign = this.signs.find(s => near(s, 22, 28));
+    const sign = this.signs.find(s => near(s, 22, 28)); if (sign && sign.read) sign.read();
     const [book, tip] = { sophie: [SOPHIE_SIGNS, SOPHIE_TIP], wizard: [WIZARD_SIGNS, WIZARD_TIP] }[this.player.hero] || [{}, ''], txt = sign ? book[sign.text.slice(0, 12)] || sign.text : time < this.tipUntil && this.player.y - this.cameras.main.worldView.y > 130 ? tip : '';
     if (this.registry.get('sign') !== txt) this.registry.set('sign', txt);
 

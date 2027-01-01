@@ -8,6 +8,7 @@
 //   roller   where giant eggs start rolling from: `dir` -1 | 1, one `every` so many seconds. Jump them, or shoot them
 //   marsh    a marshmallow chick. Land on it
 //   bun      a hot cross bun: one heart
+//   note     a soda cup with a rude `text` on it. Somebody was here, and may still be: after you've read one, look at the hills
 //   boss     see Boss.js
 const EASTER = { warm: 250, free: { basket: 2, ribbon: 3, toffee: 3 }, roll: 92, sprung: 420 };
 const NESTS = ['bush', 'pot', 'mole', 'stump'], BINDS = ['basket', 'ribbon', 'toffee'];
@@ -36,12 +37,21 @@ class Easter {
     else if (type === 'marsh') { const q = { x, y, at: -1e9 }; q.im = s.add.image(x, y, 'marsh', 0).setOrigin(18 / 40, 20 / 22).setDepth(6); this.marsh.push(q); }
     else if (type === 'bun') this.late.push({ bun: true, id: 'bun' + o.id, x, y: y - 7 });
     else if (type === 'shell') this.shell = new ShellGame(this, x, y, n('swaps', 5), n('ms', 420));
+    else if (type === 'note') { const c = s.add.image(x, y, 'soda').setOrigin(0.5, 25 / 28).setDepth(5); c.text = prop(o, 'text') || ''; s.add.image(x + 7, y - 6, 'paper').setScale(0.75).setAngle(9).setDepth(5.1); c.text = c.text.replace(' - B', '\u00a0-\u00a0B'); c.read = () => { this.due = true; }; s.signs.push(c); }
     else if (type === 'boss') this.bossAt = { x, y };
   }
   // once the world is painted we know where it's dark
   start() {
     const s = this.s; for (const q of this.late) { const dark = s.dark.dayAt(q.x, q.y) < 0.3 && s.torches.some(t => Math.abs(t.x - (q.cx ?? q.x)) < 112 && Math.abs(t.y - q.y) < 94), it = s.addItem(q.bun ? 'cookie' : 'egg', q.x, q.y, q.id, dark); it.setTexture(q.bun ? 'bun' : 'egg' + q.look); }
     for (const q of [...this.nests, ...this.bunnies]) s.dark.hint(q.x, q.y - 8, 26, 0.3);  if (this.shell) s.dark.hint(this.shell.x, this.shell.y - 14, 80, 0.4); if (this.bossAt) this.boss = new Eyester(s, this.bossAt.x, this.bossAt.y); this.count();
+  }
+
+  loom() {
+    const s = this.s, cam = s.cameras.main, f = 0.28, dir = s.player.facing || 1; if (this.loomed) return; this.loomed = true; const at = { k: -310 }, q = s.add.image(0, 0, 'bigshade').setOrigin(42 / 110, 153 / 156).setScale(1.15 * dir, 1.15).setAlpha(0.42).setScrollFactor(f).setDepth(-34);
+    // he keeps to the middle of the view however much the camera moves
+    const place = () => { const t = s.time.now / 260, go = at.walk ? 1 : 0; q.setPosition(cam.scrollX * f + cam.width / 2 + at.k * dir, cam.scrollY * f + cam.height / 2 + 78 - Math.abs(Math.sin(t)) * 7 * go).setRotation(at.walk ? Math.sin(t) * 0.03 : -0.12 * dir * (at.sip || 0)); };
+    const walk = (k, ms, then) => { at.walk = true; s.tweens.add({ targets: at, k, duration: ms, onUpdate: place, onComplete: then }); }; place();
+    walk(-30, 2800, () => { at.walk = false; Sound.sfx.slurp(0); s.tweens.add({ targets: at, sip: 1, duration: 400, yoyo: true, hold: 900, onUpdate: place, onComplete: () => walk(330, 3600, () => q.destroy()) }); });
   }
 
   // ---- things that fly. True if it stopped here
@@ -73,6 +83,7 @@ class Easter {
     const s = this.s, p = s.player, v = s.cameras.main.worldView, seen = q => q.x > v.x - 60 && q.x < v.right + 60;
     // the whirlwind rummages through everything it touches
     const W = p.wiz && p.wiz.whirl; if (W && time > (this.stir || 0)) { this.stir = time + 250; for (const q of this.nests) if (!q.done && Math.hypot(q.x - W.x, q.y - 8 - W.y) < W.r) this.search(q); for (const b of this.bunnies) if (!b.safe && Math.hypot(b.x - W.x, b.y - 8 - W.y) < W.r) this.tug(b); for (const e of this.rolling) if (!e.dead && Math.hypot(e.x - W.x, e.y - W.y) < W.r) this.crack(e); }
+    if (this.due && !s.registry.get('sign')) { this.due = false; this.loom(); }          // once you've put the note down and looked up
     // warmer, colder
     let best = 1e9; for (const q of this.nests) { if (q.done || !q.n) continue; const d = Math.hypot(q.x - p.x, (q.y - p.y) * 1.4); best = Math.min(best, d); if (time > q.tell) { q.tell = time + 2600 + Math.random() * 2600; if (d < 210) { s.tweens.add({ targets: q.im, angle: { from: -5, to: 5 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => q.im.setAngle(0) }); Sound.sfx.peep(s.panOf(q.x), 1 - d / 240); } } }
     const warm = best > 1e8 ? -1 : Math.round(Phaser.Math.Clamp(1 - (best - 20) / EASTER.warm, 0, 1) * 10); if (s.registry.get('warm') !== warm) s.registry.set('warm', warm);

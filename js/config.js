@@ -33,6 +33,12 @@ const LEVELS = [
 ];
 const XMAS = 6;                                                            // how many of those are Christmas
 const chapterStart = level => level >= XMAS ? XMAS : 0;
+// who you've rescued, for good, in this browser. Only names of toys and bunnies ever go in
+const Keepsakes = {
+  key: 'wick-friends', all: null,
+  load() { if (!this.all) { try { const v = JSON.parse(localStorage.getItem(this.key)); this.all = Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch { this.all = []; } } return this.all; },
+  add(got) { const have = new Set(this.load()), more = Object.keys(got || {}).filter(k => got[k] && /:(stuffy$|bunny|gold$)/.test(k) && !have.has(k)); if (!more.length) return; this.all = [...have, ...more]; try { localStorage.setItem(this.key, JSON.stringify(this.all)); } catch { /* private window: they just won't stay */ } },
+};
 // a clean slate. Starting Easter over doesn't forget Christmas
 function freshRun(registry, level) {
   const keep = level >= XMAS ? Object.fromEntries(Object.entries(registry.get('collected') || {}).filter(([k]) => !k.startsWith('easter'))) : {};

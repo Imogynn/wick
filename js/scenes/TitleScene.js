@@ -60,6 +60,8 @@ class TitleScene extends Phaser.Scene {
     this.show(this.registry.get('hero') || 'wick');
     this.input.keyboard.on('keydown-X', () => { if (this.started) return; Sound.init(); Sound.sfx.swap(); this.show(PARTY_ORDER[(PARTY_ORDER.indexOf(this.hero) + 1) % 3]); const t = { wick: this.wick, sophie: this.soph, wizard: this.wiz }[this.hero]; this.tweens.killTweensOf(t); t.setScale(6.4); this.tweens.add({ targets: t, scaleY: { from: 5.5, to: 6.4 }, scaleX: { from: 7.1, to: 6.4 }, duration: 260, ease: 'Back.out' }); });
 
+    this.residents();
+
     // for now you can go straight to Easter, or to the end of Christmas
     const pc = this.add.image(862, 96, 'postcard').setScale(0.95).setAngle(6); this.tweens.add({ targets: pc, angle: 2, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); this.pcBox = new Phaser.Geom.Rectangle(788, 42, 150, 148);
     [['E', 'straight to Easter', 164], ['K', 'skip to the end of Christmas', 188]].forEach(([k, v, y]) => this.add.text(938, y, `${k}   ${v}`, { ...TXT, fontStyle: '900', fontSize: '13px', color: '#ffe8b0', stroke: '#0a0a1c', strokeThickness: 4 }).setOrigin(1, 0.5));
@@ -73,6 +75,16 @@ class TitleScene extends Phaser.Scene {
     this.input.keyboard.once('keydown-SPACE', () => this.begin());
     this.input.keyboard.once('keydown-ENTER', () => this.begin());
     if (/[?&]autostart/.test(location.search)) this.time.delayedCall(100, () => this.begin());
+  }
+
+  // everyone you've ever saved has moved in: toys along the back, bunnies wherever they like
+  residents() {
+    const have = Keepsakes.load(), toys = LEVELS.map((l, i) => have.includes(l.key + ':stuffy') ? i : -1).filter(i => i >= 0), bunnies = have.filter(k => k.includes(':bunny')), gold = have.filter(k => k.endsWith(':gold')).length;
+    toys.forEach((n, i) => { const x = 806 + i * 27, y = 470 - (i % 2) * 5; this.add.image(x, y, 'shadow').setScale(1.5, 1.2).setAlpha(0.6); const q = this.add.image(x, y, 'stuffy' + n).setOrigin(0.5, 27 / 36).setScale(1.9).setTint(0xd8d4ec); this.tweens.add({ targets: q, angle: { from: -3, to: 3 }, duration: 1500 + i * 170, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); });
+    for (let i = 0; i < gold; i++) this.add.image(676 + i * 17, 474, 'eggGold').setScale(1).setAngle(i * 9 - 8);
+    bunnies.slice(0, 12).forEach((k, i) => { const lo = 500, hi = 930, q = this.add.image(lo + Paint.hash(i, 71) * (hi - lo), 492 + (i % 4) * 9, 'bunny', 0).setOrigin(11 / 24, 21 / 24).setScale(1.9 + (i % 4) * 0.16).setTint(0xdcd8f0).setDepth(2 + (i % 4) * 0.1); q.home = q.y; q.setFlipX(i % 2 === 1);
+      const hop = () => { const dx = (q.flipX ? -1 : 1) * Phaser.Math.Between(16, 34); if (Math.random() < 0.3 || q.x + dx < lo || q.x + dx > hi) { q.setFlipX(!q.flipX); return this.time.delayedCall(Phaser.Math.Between(500, 2400), hop); } q.setFrame(3); this.tweens.add({ targets: q, x: q.x + dx, duration: 340 }); this.tweens.add({ targets: q, y: q.home - 20, duration: 170, yoyo: true, ease: 'Quad.out', onComplete: () => { q.setFrame(0); if (Math.random() < 0.4) this.time.delayedCall(260, () => q.active && q.setFrame(1).setFrame(Math.random() < 0.5 ? 1 : 0)); this.time.delayedCall(Math.random() < 0.5 ? 60 : Phaser.Math.Between(700, 3200), hop); } }); };
+      this.time.delayedCall(300 + i * 260, hop); });
   }
 
   update(time, delta) {
