@@ -99,12 +99,16 @@ window.Sound = (() => {
     munch(pan) { noise({ type: 'lowpass', f: 700, f2: 260, d: 0.1, v: 0.3, pan }); tone({ type: 'triangle', f: 110, f2: 62, d: 0.13, v: 0.16, pan }); },
     spit(pan) { noise({ f: 420, f2: 1500, q: 1.6, d: 0.2, v: 0.28, pan }); tone({ type: 'sawtooth', f: 70, f2: 210, d: 0.24, v: 0.1, pan }); },
     wild(kind, pan) {
+      if (kind === 'firework') tone({ type: 'sine', f: 900, f2: 2400, a: 0.02, d: 0.4, v: 0.09, pan });
+      if (kind === 'confetti') sfx.confetti(pan);
       if (kind === 'duck') { tone({ type: 'sawtooth', f: 520, f2: 760, d: 0.07, v: 0.09, pan }); tone({ type: 'sawtooth', f: 700, f2: 430, t: 0.08, d: 0.13, v: 0.09, pan }); }
       if (kind === 'white') { tone({ type: 'sine', f: 980, f2: 1900, d: 0.16, v: 0.13, pan }); tone({ type: 'triangle', f: 1480, f2: 2600, t: 0.03, d: 0.14, v: 0.07, pan }); noise({ f: 1400, f2: 4200, q: 1.5, d: 0.16, v: 0.12, pan }); }
       if (kind === 'fire') sfx.fire(); if (kind === 'ice') { tone({ type: 'sine', f: 2100, f2: 1300, d: 0.2, v: 0.1, pan }); noise({ type: 'highpass', f: 4200, d: 0.2, v: 0.12, pan }); }
       if (kind === 'pie') { tone({ type: 'sine', f: 300, f2: 760, d: 0.24, v: 0.2, pan }); } if (kind === 'spritz') noise({ type: 'highpass', f: 2600, f2: 1500, d: 0.22, v: 0.2, pan });
       if (kind === 'cloud') { noise({ type: 'lowpass', f: 900, f2: 200, d: 0.35, v: 0.3, pan }); tone({ type: 'sawtooth', f: 190, f2: 92, a: 0.03, d: 0.4, v: 0.09, pan }); } if (kind === 'butterfly') [0, 0.08, 0.16, 0.26].forEach((t, i) => tone({ type: 'sine', f: [1320, 1760, 1560, 2100][i], t, d: 0.1, v: 0.07, pan }));
     },
+    pop(pan) { noise({ type: 'lowpass', f: 1400, f2: 120, d: 0.35, v: 0.5, pan }); tone({ type: 'sine', f: 150, f2: 45, d: 0.25, v: 0.3, pan }); for (let i = 0; i < 12; i++) noise({ type: 'highpass', f: 3000 + Math.random() * 4000, t: 0.25 + Math.random() * 0.8, d: 0.03, v: 0.07, pan }); },
+    confetti(pan) { noise({ type: 'lowpass', f: 1800, f2: 300, d: 0.1, v: 0.4, pan }); [0, 0.03, 0.07, 0.12, 0.17].forEach(t => noise({ type: 'highpass', f: 3500 + Math.random() * 2500, t: 0.05 + t, d: 0.05, v: 0.1, pan })); tone({ type: 'sawtooth', f: 440, f2: 620, t: 0.08, a: 0.02, d: 0.28, v: 0.07, pan }); tone({ type: 'sawtooth', f: 447, f2: 628, t: 0.08, a: 0.02, d: 0.28, v: 0.05, pan }); },
     // "ow", from a small old man
     yelp(pan) { tone({ type: 'sawtooth', f: 330, f2: 430, d: 0.07, v: 0.1, pan }); tone({ type: 'sawtooth', f: 430, f2: 190, t: 0.07, d: 0.2, v: 0.11, pan }); tone({ type: 'triangle', f: 860, f2: 380, t: 0.07, d: 0.18, v: 0.1, pan }); },
     splat(pan) { noise({ type: 'lowpass', f: 1500, f2: 240, d: 0.18, v: 0.45, pan }); tone({ type: 'sine', f: 210, f2: 80, d: 0.16, v: 0.25, pan }); noise({ f: 700, q: 3, t: 0.12, d: 0.1, v: 0.12, pan }); },

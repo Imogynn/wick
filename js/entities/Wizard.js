@@ -1,12 +1,13 @@
 // The gnome wizard's half of the player. His legs are Wick's (a touch slower); everything that comes out of the staff is his own, more or less.
 // Left click: wild magic. Right click: teleport, mostly. Both together: a whirlwind full of fairground. Tune him here.
 const WIZARD = {
-  run: 0.94, speed: 275, life: 1050, rest: 640, light: 150,          // bolts go half as far again as Wick's, but he takes his time
+  run: 0.94, speed: 275, life: 1050, rest: 700, light: 150,          // bolts go half as far again as Wick's, but he takes his time
   // how often each thing happens (out of 100), what it does, what it looks like
-  magic: [['white', 36, 2, 0xe4d8ff], ['fire', 9, 2, 0xff9a40], ['ice', 9, 1, 0x8adcff], ['pie', 12, 2, 0xfff0d0], ['spritz', 9, 0, 0x5ab8f4], ['cloud', 7, 0, 0], ['butterfly', 7, 0, 0], ['duck', 11, 1, 0xffe04a]],
+  magic: [['white', 20, 1, 0xe4d8ff], ['fire', 5, 2, 0xff9a40], ['ice', 5, 1, 0x8adcff], ['pie', 7, 1, 0xfff0d0], ['spritz', 5, 0, 0x5ab8f4], ['cloud', 2, 0, 0], ['butterfly', 4, 0, 0], ['duck', 7, 1, 0xffe04a], ['confetti', 25, 0, 0], ['firework', 12, 0, 0], ['stuffy', 8, 0, 0]],
   curl: 0.35,          // odds that a white bolt forgets where it was going and corkscrews,
-  freeze: 2000, blink: { range: 200, rest: 2600, slow: 0.35, stuck: 0.13, stuckInWall: 0.8, wiggle: [900, 1900] },          // odds of a slow start; of getting stuck beside a wall, or when aimed right into one
-  whirl: { r: 52, pull: 190, ms: 4800, refill: 25, tick: 420, damage: 1, things: 20 },
+  rocket: { range: 105, ms: 420, light: 215, glow: 3200, reveal: 4500 },          // how far it goes, how long that takes, how wide and how long it lights the place, how long hidden things show, faintly
+  freeze: 1500, dazzle: { r: 105, ms: 1500 }, blink: { range: 200, rest: 2600, slow: 0.35, stuck: 0.13, stuckInWall: 0.8, wiggle: [900, 1900] },          // odds of a slow start; of getting stuck beside a wall, or when aimed right into one
+  whirl: { r: 52, pull: 190, ms: 4800, refill: 25, tick: 420, damage: 1, things: 9, oofs: 6 },
 };
 class Wizard {
   constructor(p) {
@@ -22,11 +23,44 @@ class Wizard {
     let r = Math.random() * WIZARD.magic.reduce((n, m) => n + m[1], 0), i = 0; while ((r -= WIZARD.magic[i][1]) > 0 && i < WIZARD.magic.length - 1) i++; if (this.force != null) i = this.force;
     const [kind, , , tint] = WIZARD.magic[i], pan = s.panOf(p.x); Sound.sfx.wild(kind, pan);
     if (kind === 'cloud') { for (let k = 0; k < 4; k++) { const c = s.add.image(ox, oy, 'puff').setScale(0.15).setAlpha(0.75).setTint(0xc8c0dc).setDepth(36); s.tweens.add({ targets: c, x: ox + Math.cos(a) * (10 + k * 6), y: oy - 6 - k * 4, scale: 0.5 + k * 0.12, alpha: 0, duration: 900 + k * 120, ease: 'Quad.out', onComplete: () => c.destroy() }); } return; }
+    if (kind === 'confetti') return this.party(ox, oy, a);
+    if (kind === 'firework') return this.rocket(ox, oy, a);
+    if (kind === 'stuffy') return this.toss(ox, oy, a);
     if (kind === 'butterfly') { const b = s.add.image(ox, oy, 'wild', 5).setDepth(36); b.born = now; b.vx = Math.cos(a) * 34; b.light = s.lights.addLight(ox, oy, 70, 0xffb0dc, 1); this.flies.push(b); return; }
     const f = s.fireballs.create(ox, oy, 'wild', kind === 'duck' ? 7 : i).setDepth(26); f.wild = kind; f.hue = tint; f.born = now; f.life = kind === 'spritz' ? 520 : WIZARD.life; f.rotation = kind === 'pie' || kind === 'duck' ? 0 : a; if (kind === 'pie' || kind === 'duck') f.setFlipX(w.x < p.x); if (kind === 'duck') { f.life = 2600; f.hops = 0; } if (kind === 'white' && Math.random() < WIZARD.curl) { f.curl = Math.random() < 0.5 ? 1 : -1; f.dir = a; }
     f.body.setSize(7, 7); f.body.setVelocity(Math.cos(a) * WIZARD.speed, Math.sin(a) * WIZARD.speed); if (kind === 'pie' || kind === 'spritz') f.body.setAllowGravity(true).setGravityY(kind === 'pie' ? -680 : -400);
     if (kind === 'duck') f.body.setAllowGravity(true).setGravityY(-420).setVelocity(Math.cos(a) * 190, Math.sin(a) * 190 - 40);
     f.light = s.lights.addLight(ox, oy, WIZARD.light, tint, 1.6); f.glow = s.add.image(ox, oy, 'glow').setScale(1.05).setTint(tint).setAlpha(0.5).setBlendMode('ADD').setDepth(25);
+  }
+  // one time in four: streamers. No harm to anybody, but everyone nearby stops to look. ?
+  party(x, y, a) {
+    const s = this.s, D = WIZARD.dazzle, deg = Phaser.Math.RadToDeg(a), now = s.time.now, cx = x + Math.cos(a) * 55, cy = y + Math.sin(a) * 55;
+    this.conf = this.conf || s.add.particles(0, 0, 'shred', { emitting: false, speed: { min: 90, max: 260 }, angle: { min: -24, max: 24 }, gravityY: 190, rotate: { start: 0, end: 720 }, lifespan: { min: 700, max: 1500 }, scale: { min: 0.5, max: 1.1 }, alpha: { start: 1, end: 0, ease: 'Quad.in' }, maxAliveParticles: 160 }).setDepth(36);
+    this.conf.setRotation(a).setPosition(x, y); for (const c of [0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff]) { this.conf.setParticleTint(c); this.conf.explode(8, 0, 0); }
+    for (let i = 0; i < 6; i++) { const b = a + (i - 2.5) * 0.17, L = 60 + Math.random() * 45, r = s.add.image(x, y, 'streamer').setOrigin(0, 0.5).setRotation(b).setScale(0.1, 1).setTint([0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff, 0xff9a40][i]).setDepth(35.8); s.tweens.add({ targets: r, scaleX: L / 60, duration: 240, ease: 'Cubic.out' }); s.tweens.add({ targets: r, y: y + 34, x: x + Math.cos(b) * 18, rotation: b + (Math.cos(a) < 0 ? -0.5 : 0.5), alpha: 0, delay: 380, duration: 750, ease: 'Quad.in', onComplete: () => r.destroy() }); }
+    s.flare(x, y, 0xfff0c0, 1);
+    for (const e of s.enemyGroup.getChildren()) if (e.alive && !e.disguised && Math.hypot(e.x - cx, e.body.center.y - cy) < D.r) { e.dazzled = now + D.ms; e.seeCheck = 0; if (e.state === 'windup') e.state = 'idle'; e.nextAttack = Math.max(e.nextAttack || 0, now + D.ms + 200); }
+  }
+  // a stuffed animal. It does nothing. It's very soft
+  toss(x, y, a) {
+    const s = this.s, t = s.physics.add.image(x, y, 'stuffy' + Phaser.Math.Between(0, 5)).setDepth(18); t.body.setSize(12, 14).setOffset((t.width - 12) / 2, 27 / 36 * t.height - 14); t.body.setBounce(0.45).setDragX(70).setVelocity(Math.cos(a) * 190, Math.sin(a) * 190 - 60).setGravityY(-380);
+    t.setOrigin(0.5, 27 / 36).setAngularVelocity(Math.cos(a) * 260); const c = s.physics.add.collider(t, s.groundLayer, () => { if (Math.abs(t.body.velocity.y) > 25 && s.time.now > (t.squeak || 0)) { t.squeak = s.time.now + 120; Sound.sfx.squeak(s.panOf(t.x), 0.8); } if (t.body.blocked.down) t.setAngularVelocity(0).setRotation(0); });
+    s.tweens.add({ targets: t, alpha: 0, delay: 3600, duration: 500, onComplete: () => { c.destroy(); t.destroy(); } });
+  }
+  // a firework: hurts nothing, lights no torch, but for a moment you can see everything, hidden things included
+  rocket(x, y, a) {
+    const s = this.s, R = WIZARD.rocket, r = s.add.image(x, y, 'glow').setScale(0.22).setTint(0xfff0c0).setBlendMode('ADD').setDepth(36), l = s.lights.addLight(x, y, 60, 0xffd890, 1.2), fly = { t: 0 }; let px = x, py = y;
+    const pop = () => { if (!r.active) return; tw.remove(); r.destroy(); s.lights.removeLight(l); this.pop(px, py); };
+    const tw = s.tweens.add({ targets: fly, t: 1, duration: R.ms, ease: 'Sine.out', onComplete: pop, onUpdate: () => {
+      const d = fly.t * R.range, w = Math.sin(fly.t * 16) * 2.5, nx = x + Math.cos(a) * d - Math.sin(a) * w, ny = y + Math.sin(a) * d + Math.cos(a) * w; if (this.solid(nx, ny)) return pop();
+      px = nx; py = ny; r.setPosition(px, py); l.setPosition(px, py); this.glitter(px, py, 0xffc060, 2); } });
+  }
+  pop(x, y) {
+    const s = this.s, R = WIZARD.rocket, hues = Phaser.Utils.Array.Shuffle([0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff]).slice(0, 2), l = s.lights.addLight(x, y, R.light * 0.5, 0xfff0d8, 2.2);
+    this.stars = this.stars || s.add.particles(0, 0, 'px', { emitting: false, speed: { min: 70, max: 135 }, gravityY: 55, lifespan: { min: 800, max: 1500 }, scale: { start: 2, end: 0.3 }, alpha: { start: 1, end: 0, ease: 'Quad.in' }, blendMode: 'ADD', maxAliveParticles: 200 }).setDepth(36);
+    hues.forEach(h => { this.stars.setParticleTint(h); this.stars.emitParticleAt(x, y, 34); }); s.flare(x, y, hues[0], 2.4); s.shockring(x, y, hues[1], 1.1); Sound.sfx.pop(s.panOf(x));
+    s.tweens.add({ targets: l, radius: R.light, duration: 180, ease: 'Quad.out' }); s.tweens.add({ targets: l, intensity: 0, delay: R.glow * 0.45, duration: R.glow * 0.55, onComplete: () => s.lights.removeLight(l) });
+    if (s.secrets) s.secrets.light(x, y, R.light, R.reveal);
   }
   // a duck doesn't burst on the floor. It squeaks, and carries on
   hop(f) {
@@ -85,15 +119,21 @@ class Wizard {
   carnival(ptr) {
     const s = this.s, p = this.p, now = s.time.now, K = WIZARD.whirl; if (p.dead || p.frozen || now < this.whirlAt) return false;
     const w = s.cameras.main.getWorldPoint(ptr.x, ptr.y), v = s.cameras.main.worldView; this.wait = null; this.whirlAt = now + K.refill * 1000; p.action(15, 420, w.x); Sound.sfx.carnival(s.panOf(w.x)); s.cameras.main.shake(260, 0.002);
-    this.whirl = { x: w.x, y: w.y, x0: w.x, r: K.r, born: now, until: now + K.ms, next: 0, light: s.lights.addLight(w.x, w.y, 40, 0xff6ab0, 2), puffs: Array.from({ length: 9 }, () => s.add.image(w.x, w.y, 'puff').setAlpha(0).setBlendMode('ADD').setDepth(33.5)), bits: Array.from({ length: K.things }, (_, i) => s.add.image(w.x, w.y, 'carny', i % 7).setScale(0)) };
+    this.whirl = { x: w.x, y: w.y, x0: w.x, r: K.r, born: now, until: now + K.ms, next: 0, light: s.lights.addLight(w.x, w.y, 40, 0xff6ab0, 2), cloud: s.add.image(w.x, w.y, 'brawl', 0).setScale(0).setDepth(34.5), bits: Array.from({ length: K.things + K.oofs }, (_, i) => { const oof = i >= K.things, b = s.add.image(w.x, w.y, oof ? 'oof' : 'carny', 0).setScale(0).setDepth(oof ? 34.7 : 34.3); b.oof = oof; b.born = now + 150 + i * 90; b.ms = 0; return b; }) };
     s.torches.filter(t => !t.lit && v.contains(t.x, t.y)).forEach((t, i) => s.time.delayedCall(200 + i * 130, () => s.lightTorch(t))); return true;
   }
   spin(time) {
     const s = this.s, W = this.whirl, K = WIZARD.whirl, t = (time - W.born) / 1000, up = Math.min(1, t / 0.5); W.x = W.x0 + Math.sin(t * 1.7) * 9;
     const hue = [0xff5a7a, 0xffc83a, 0x5ae08a, 0x5ab8ff, 0xd07aff][Math.floor(time / 130) % 5]; W.light.setPosition(W.x, W.y).setColor(hue); W.light.radius = 190 * up; W.light.intensity = 1.9;
-    W.bits.forEach((b, i) => { const h = ((i / W.bits.length + t * 0.16) % 1), a = t * (7.5 - h * 2.5) + i * 2.4, R = (9 + h * 40) * up; b.setPosition(W.x + Math.cos(a) * R, W.y + 46 - h * 94 + Math.sin(a) * 5).setScale((0.8 + Math.sin(a) * 0.2) * up * Math.min(1, h * 8, (1 - h) * 8)).setRotation(Math.sin(t * 4 + i) * 0.5).setDepth(Math.sin(a) > 0 ? 35 : 34); });
-    W.puffs.forEach((b, i) => { const h = i / 9, a = -t * 5 + i * 1.3; b.setPosition(W.x + Math.cos(a) * (6 + h * 26), W.y + 44 - h * 88).setScale((0.45 + h * 1.15) * up).setTint([0xff5a7a, 0xffc83a, 0x5ae08a, 0x5ab8ff, 0xd07aff][(i + Math.floor(time / 160)) % 5]).setAlpha(0.26); });
-    this.glitter(W.x + Phaser.Math.Between(-40, 40), W.y + Phaser.Math.Between(-45, 45), hue, 1); const bite = time > W.next; if (bite) W.next = time + K.tick;
+    // flat as a cartoon: the cloud flicks between four drawings and jitters; things shove out from behind its edge, hang there a moment, and get yanked back in
+    const beat = Math.floor(time / 95); if (beat !== W.beat) { W.beat = beat; W.cloud.setFrame(beat % 4).setRotation((Math.random() - 0.5) * 0.14); W.jx = (Math.random() - 0.5) * 4; W.jy = (Math.random() - 0.5) * 4; W.puff = 1 + (Math.random() - 0.5) * 0.09; }
+    W.cloud.setPosition(W.x + W.jx, W.y + W.jy).setScale(Phaser.Math.Easing.Back.Out(up) * W.puff);
+    for (const b of W.bits) {
+      if (time > b.born + b.ms) { b.born = Math.max(time, b.born) + (b.ms ? Math.random() * 160 : 0); b.ms = b.oof ? 260 + Math.random() * 160 : 480 + Math.random() * 380; b.a = Math.random() * Math.PI * 2; b.tilt = (Math.random() - 0.5) * 0.9; b.far = b.oof ? 52 + Math.random() * 12 : 48 + Math.random() * 9; b.setFrame(Phaser.Math.Between(0, b.oof ? 3 : 6)); }
+      const q = Phaser.Math.Clamp((time - b.born) / b.ms, 0, 1), out = q < 0.25 ? Phaser.Math.Easing.Back.Out(q / 0.25) : q > 0.8 ? (1 - q) / 0.2 : 1, R = (22 + (b.far - 22) * out) * up;
+      b.setPosition(W.x + Math.cos(b.a) * R, W.y + Math.sin(b.a) * R * 0.93).setScale(Math.max(0, out) * up * (b.oof ? 0.9 : 1.15)).setRotation(b.tilt + (beat % 2 ? 0.1 : -0.1));
+    }
+    const bite = time > W.next; if (bite) W.next = time + K.tick;
     for (const e of s.enemyGroup.getChildren().slice()) {
       if (!e.alive) continue; const dx = W.x - e.x, dy = W.y - e.body.center.y, d = Math.hypot(dx, dy); if (d > K.pull) continue;
       if (!e.disguised) { e.stunUntil = Math.max(e.stunUntil, time + 90); e.body.setVelocityX(Math.abs(dx) < 5 ? 0 : Math.sign(dx) * (70 + 90 * (1 - d / K.pull))); if (e.def.fly) e.body.setVelocityY(dy * 2); }
@@ -103,7 +143,7 @@ class Wizard {
     if (time > W.until) this.pack();
   }
   pack() {
-    const s = this.s, W = this.whirl; this.whirl = null; s.lights.removeLight(W.light); W.puffs.forEach(b => s.tweens.add({ targets: b, alpha: 0, scale: b.scale * 1.4, duration: 400, onComplete: () => b.destroy() }));
+    const s = this.s, W = this.whirl; this.whirl = null; s.lights.removeLight(W.light); s.tweens.add({ targets: W.cloud, scale: { from: 1.15, to: 0 }, angle: 25, duration: 260, ease: 'Back.in', onComplete: () => W.cloud.destroy() });
     W.bits.forEach(b => s.tweens.add({ targets: b, x: b.x + (b.x - W.x) * 1.8, y: { value: b.y + 70, ease: 'Back.in' }, angle: 360, alpha: 0, duration: 650 + Math.random() * 300, onComplete: () => b.destroy() }));
   }
 

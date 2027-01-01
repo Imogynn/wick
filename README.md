@@ -39,9 +39,11 @@ Each level also has a music box hanging out of reach, which only Sophie can see.
 
 **X** goes round the party and **1**, **2**, **3** pick someone directly. The panel on the right shows everyone's big move; they all recharge at once, whoever is on the field.
 
+The other two tag along behind, following your footsteps. They don't fight and can't be hurt. If you climb or teleport somewhere they can't, they slip away and turn up a few seconds later, a little embarrassed. See `js/entities/Friends.js`.
+
 - **Wick**: firebolts, daggers, double jump, and a fog cloud on right click.
 - **Sophie**: kicks a ball through up to six clicks, runs up walls, climbs, dashes, and has a cricket bat with teeth. Right click is pure joy.
-- **The Wizard**: wild magic that might be a bolt, fire, ice or a pie. Right click teleports, mostly. Both buttons at once call a whirlwind full of fairground. Tune him at the top of `js/entities/Wizard.js`.
+- **The Wizard**: wild magic that might be a bolt, fire, ice, a pie, a stuffed animal, a faceful of confetti (baffles monsters) or a firework (shows hidden sweets and ledges for a few seconds). Right click teleports, mostly. Both buttons at once call a whirlwind full of fairground. Tune him at the top of `js/entities/Wizard.js`.
 
 ## The Unwrapping
 

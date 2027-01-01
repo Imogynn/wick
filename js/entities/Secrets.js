@@ -7,7 +7,7 @@
 const SONGBOOK = [['deck', 'Deck the Halls'], ['king', 'Good King Wenceslas'], ['wish', 'We Wish You a Merry Christmas'], ['three', 'We Three Kings'], ['rest', 'God Rest Ye Merry, Gentlemen'], ['silent', 'Silent Night']];          // one per level
 
 class Secrets {
-  constructor(s) { this.s = s; this.ledges = []; this.box = null; this.plink = 0; }
+  constructor(s) { this.s = s; this.ledges = []; this.box = null; this.plink = 0; this.ghosts = []; }
   static id(level) { return `${LEVELS[level].key}:song`; }
   static owned(registry) { const got = registry.get('collected') || {}; return SONGBOOK.filter((_, i) => got[Secrets.id(i)]); }
   // what a level should be playing: the player's pick, else its own carol once found, else the usual
@@ -26,13 +26,24 @@ class Secrets {
     b.aura = [[1.5, 0xffb040], [0.7, 0xfff0c0]].map(([k, tint]) => { const q = s.add.image(x, y - 6, 'glow').setTint(tint).setBlendMode('ADD').setDepth(34).setVisible(false); q.k = k; return q; });
   }
 
+  // A firework shows anyone the hidden sweets and ledges for a few seconds, see-through: quick hands can have them, but only a torch brings the sweets out
+  // for good (and only standing on a ledge keeps it). Music boxes stay Sophie's
+  light(x, y, r, ms) {
+    const s = this.s, until = s.time.now + ms, close = q => Math.hypot(q.x - x, q.y - y) < r;
+    for (const im of this.ledges) if (!im.found && close(im)) { im.lit = until; s.sparkEm.explode(4, im.x, im.y - 3); }
+    for (const it of s.items) if (it.active && it.hidden && !it.ledge && it.kind !== 'stuffy' && (!it.visible || it.ghost) && close(it)) { it.ghost = until; it.setVisible(true); if (!this.ghosts.includes(it)) this.ghosts.push(it); s.sparkEm.explode(4, it.x, it.y); }
+  }
+  // steady and see-through, then a flicker, then gone
+  faint(left, time) { return left > 900 ? 0.5 : Math.max(0, left / 900) * (Math.sin(time / 45) > 0 ? 0.5 : 0.25); }
+
   update(time) {
     const s = this.s, p = s.player, so = p.sophie;
     for (const im of this.ledges) {
-      const on = so || im.found; if (im.visible !== on) { im.setVisible(on); im.body.enable = on; }
+      const left = (im.lit || 0) - time, on = so || im.found || left > 0; im.setAlpha(so || im.found ? 1 : this.faint(left, time)); if (im.visible !== on) { im.setVisible(on); im.body.enable = on; }
       if (on && !im.found && p.body.touching.down && Math.abs(p.body.bottom - im.body.top) < 3 && Math.abs(p.x - im.x) < 22) { im.found = true; s.registry.set('ledges', { ...(s.registry.get('ledges') || {}), [`${s.levelIndex}:${im.oid}`]: true }); s.sparkEm.explode(5, p.x, p.body.bottom); Sound.sfx.reveal(s.panOf(im.x)); }
     }
-    const it = this.sweet; if (it && it.active) { it.setVisible(it.ledge.visible); it.hidden = !it.ledge.visible; }
+    this.ghosts = this.ghosts.filter(g => { if (!g.active || !g.ghost) return false; const left = g.ghost - time; if (left > 0) { g.setAlpha(this.faint(left, time)); return true; } g.ghost = 0; g.setVisible(false).setAlpha(1); return false; });
+    const it = this.sweet; if (it && it.active) { it.setVisible(it.ledge.visible).setAlpha(it.ledge.alpha); it.hidden = !it.ledge.visible; }
     const b = this.box; if (!b) return; const see = so || b.done; if (b.visible !== see || b.parts[0].visible !== see) [b, ...b.parts].forEach(o => o.setVisible(see));          // hers to spot, either's to hit; once it's playing anyone can see it
     this.shine(time, so && !b.done); if (b.done) return;
     const d = Math.hypot(b.x - p.x, b.y - p.y);

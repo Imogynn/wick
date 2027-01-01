@@ -369,12 +369,12 @@ const JABS = {
 };
 class Banter {
   constructor(s) { this.s = s; this.text = s.add.text(0, 0, '', { fontFamily: FONT, fontStyle: '900', fontSize: '8.5px', color: '#fff', stroke: '#07080e', strokeThickness: 2.5, padding: { x: 3, y: 2 } }).setOrigin(0.5, 1).setResolution(2 * RES).setDepth(50).setVisible(false); this.until = 0; }
-  say(name, was) {
+  say(name, was, line, by) {
     const who = JABS[`${name}:${was}`] ? `${name}:${was}` : name, bag = Banter.bags[who] = Banter.bags[who]?.length ? Banter.bags[who] : Phaser.Utils.Array.Shuffle(JABS[who].slice());
-    this.text.setText(bag.pop()).setColor({ sophie: '#ffe08a', wizard: '#d8c0ff' }[name] || '#c4d0f0').setVisible(true).setAlpha(1); this.until = this.s.time.now + 2100;
+    this.by = by; this.text.setText(line || bag.pop()).setColor({ sophie: '#ffe08a', wizard: '#d8c0ff' }[name] || '#c4d0f0').setVisible(true).setAlpha(1); this.until = this.s.time.now + 2100;
   }
   update(time) {
-    const t = this.text; if (!t.visible) return; const p = this.s.player, v = this.s.cameras.main.worldView, h = t.displayWidth / 2 + 5;
+    const t = this.text; if (!t.visible) return; const p = this.by || this.s.player, v = this.s.cameras.main.worldView, h = t.displayWidth / 2 + 5;
     t.setPosition(Phaser.Math.Clamp(p.x, v.x + h, Math.max(v.x + h, v.right - h)), p.y - 20).setAlpha(Phaser.Math.Clamp((this.until - time) / 350, 0, 1)); if (time > this.until || p.dead) t.setVisible(false);
   }
 }

@@ -120,7 +120,7 @@ class GameScene extends Phaser.Scene {
     this.player = new Player(this, spawn.x, spawn.y);
     this.player.setCollideWorldBounds(true);
     this.socks = new Stockings(this, this.stockings); this.sight = new DarkSight(this); this.banter = new Banter(this); this.swapCd = 0;
-    this.player.swap(this.registry.get('hero') || 'wick');
+    this.player.swap(this.registry.get('hero') || 'wick'); this.friends = new Friends(this);
     if (this.useLights) { this.playerLight = this.lights.addLight(spawn.x, spawn.y, 112, 0xaab4cc, 0.72); this.glowFor(); }
     for (const t of this.torches) if (Math.abs(t.x - spawn.x) < 110) this.lightTorch(t, true);
     if (this.slimeObj) this.setupSlime();
@@ -226,7 +226,7 @@ class GameScene extends Phaser.Scene {
       if (this.traps.hit(f) || (this.simon && this.simon.hit(f))) this.fizzle(f);
     }
 
-    if (p.wiz) p.wiz.update(time, dt); this.updateFog(time, dt); this.charges(time);
+    this.friends.update(time, dt); if (p.wiz) p.wiz.update(time, dt); this.updateFog(time, dt); this.charges(time);
     this.updateInteractables(time);
     this.sight.update(p.sophie && !p.dead, dt); this.banter.update(time);
     this.secrets.update(time); if (this.presents) this.presents.update(time, dt);
@@ -251,7 +251,7 @@ class GameScene extends Phaser.Scene {
   // Combat
   swapHero(to) {
     const p = this.player, now = this.time.now, was = p.hero; to = to || PARTY_ORDER[(PARTY_ORDER.indexOf(was) + 1) % PARTY_ORDER.length]; if (to === was || p.dead || p.frozen || this.finishing || now < this.swapCd || (p.ducking && !p.canStand())) return; this.swapCd = now + 350;
-    p.swap(to); this.registry.set('hero', p.hero); this.glowFor(); this.poofEm.explode(7, p.x, p.y); this.ring(p.x, p.body.bottom); Sound.sfx.swap(); this.banter.say(p.hero, was);
+    const over = this.friends ? this.friends.take(to) : (p.swap(to), false); this.registry.set('hero', p.hero); this.glowFor(); if (!over) this.poofEm.explode(7, p.x, p.y); this.ring(p.x, p.body.bottom); Sound.sfx.swap(); this.banter.say(p.hero, was);
     if (to !== 'wick' && !this.registry.get('met-' + to)) { this.registry.set('met-' + to, true); this.tipUntil = now + 9000; }
   }
   // he carries a little light about him; she doesn't need as much
@@ -421,6 +421,7 @@ class GameScene extends Phaser.Scene {
   // =====================================================================
   // Fog
   canSee(enemy) {
+    if (this.time.now < (enemy.dazzled || 0)) return false;          // ooh, streamers
     const p = this.player;
     for (const f of this.fogs) {
       if (f.fading) continue;
@@ -481,7 +482,7 @@ class GameScene extends Phaser.Scene {
     const near = (o, rx, ry) => Math.abs(o.x - p.x) < rx && Math.abs(o.y - p.y) < ry;
 
     for (const it of this.items) {
-      if (!it.active || it.hidden || !near(it, 11, 14)) continue;
+      if (!it.active || (it.hidden && !(it.ghost > this.time.now)) || !near(it, 11, 14)) continue;
       if (it.kind === 'cane') {
         const col = this.registry.get('collected') || {}; col[it.id] = true; this.registry.set('collected', col);
         this.registry.set('canes', (this.registry.get('canes') || 0) + (it.worth || 1));
@@ -610,10 +611,20 @@ class GameScene extends Phaser.Scene {
       g: this.add.graphics().setDepth(35),
       light: this.useLights ? this.lights.addLight(0, 0, 170, PAL.teal, 1.4) : null,
     };
-    this.slime.eatenCol = Math.floor((this.slime.x - 6) / 16);
+    this.slime.cliffs = this.cliffs(); this.slime.eatenCol = Math.floor((this.slime.x - 6) / 16);
     for (let c = 0; c <= this.slime.eatenCol; c++) this.eatColumn(c, true);
   }
 
+  // Wick at the bottom of a cliff with nothing left to jump on: a friend speaks up
+  strand(time, [x, top]) {
+    const S = this.slime, p = this.player; if (p.sophie || p.body.bottom < top + 90 || p.x > x) { S.stuckAt = 0; return; } S.stuckAt = S.stuckAt || time; if (time - S.stuckAt < 2200 || time < (S.saidAt || 0) || this.banter.text.visible) return;
+    S.saidAt = time + 9000; const m = this.friends.mates.find(q => q.hero === 'sophie'); this.banter.say('sophie', null, 'Want a lift? Press ' + (p.hero === 'wick' ? 'X' : '2') + '!', m && !m.gone ? m : null);
+  }
+  // walls nobody can jump: [x of the face, height of the top]. Measured up from the bottom, before the ooze eats anything
+  cliffs() {
+    const g = this.groundLayer, H = this.map.height, top = x => { let y = H; while (y > 1 && g.getTileAt(x, y - 1)?.collides) y--; return y; }, out = []; let was = top(1);
+    for (let x = 2; x < this.map.width - 1; x++) { const t = top(x); if (was < H && was - t >= 7) out.push([x * 16, t * 16]); was = t; } return out;
+  }
   updateSlime(time, dt) {
     const S = this.slime, p = this.player;
     if (time > S.startAt && !p.dead) {
@@ -622,6 +633,8 @@ class GameScene extends Phaser.Scene {
       if (S.retreat) sp = -70;
       S.x += sp * dt;
       if (!S.retreat && dist > 430) S.x = p.x - 430;
+      // it waits at the foot of a big cliff until you're over the top: the planks are gone, but there's still time for somebody who can climb
+      const c = S.retreat ? null : S.cliffs.find(([x, top]) => S.x > x - 100 && S.x < x && !(p.x > x && p.body.bottom < top + 6)); if (c) { S.x = Math.min(S.x, Math.max(c[0] - 92, S.x - sp * dt)); this.strand(time, c); } else S.stuckAt = 0;
     }
     // The ooze only ever eats terrain well BEHIND Wick, so it can never take a platform he still needs.
     if (!S.retreat) { const safeCol = Math.floor((p.body.left - 56) / 16); const col = Math.min(Math.floor((S.x - 6) / 16), safeCol); while (S.eatenCol < col) { S.eatenCol++; this.eatColumn(S.eatenCol); } }
@@ -691,7 +704,7 @@ class GameScene extends Phaser.Scene {
   }
 
   revealItem(it, quiet) {
-    it.hidden = false; it.setVisible(true);
+    it.hidden = false; it.ghost = 0; it.setVisible(true).setAlpha(1);
     if (quiet) return;
     it.setScale(0); this.tweens.add({ targets: it, scale: 1, duration: 350, ease: 'Back.out' });
     this.sparkEm.explode(10, it.x, it.y);

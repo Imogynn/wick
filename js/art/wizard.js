@@ -66,6 +66,28 @@ const WizardArt = (() => {
     if (i > 4) { const k = i === 5 ? 1 : 0.35; [-1, 1].forEach(d => { soft(c, [[0, -0.6], [d * 4.4 * k, -4.2], [d * 4.8 * k, -0.9], [0, 0.3]], '#ff9ad0'); soft(c, [[0, 0], [d * 3.4 * k, 0.5], [d * 2.8 * k, 3.4], [0, 1.2]], '#ffd24a'); }); line(c, [[0, -1.8], [0, 2]], 0.8, '#3a2240'); }
   }
   // a fairground in pieces: bear, prize ring, candy floss, corn dog, carousel horse, popcorn, balloon
+  // the fair, as a cartoon scuffle: one flat, lumpy, many-coloured cloud with an ink edge. Four drawings, flicked through
+  const INK = '#1c1430', CANDY = ['#d8506c', '#dca43c', '#4caa74', '#4a8fd0', '#9a62c8', '#d87a40'];
+  function brawl(c, f) {
+    const rnd = n => { const v = sin(n * 127.1 + f * 311.7) * 43758.5; return v - Math.floor(v); }, puffs = [];
+    for (let i = 0; i < 12; i++) { const a = (i + rnd(i) * 0.7) / 12 * TAU, R = 28 + rnd(i + 20) * 9; puffs.push([cos(a) * R * 1.06, sin(a) * R * 0.9, 11 + rnd(i + 40) * 7.5, CANDY[(i * 5 + f) % 6], a]); }
+    for (let i = 0; i < 9; i++) { const a = rnd(i + 60) * TAU, R = 5 + rnd(i + 80) * 19; puffs.push([cos(a) * R, sin(a) * R * 0.88, 10 + rnd(i + 90) * 6, CANDY[(i + f * 2) % 6], a]); }
+    const dot = (x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = col; c.fill(); };
+    puffs.forEach(([x, y, r]) => dot(x, y, r + 1.4, INK)); dot(0, 0, 27, CANDY[f]);
+    // each puff sits over the last, inked along its outer side only, like a brush drawing
+    puffs.forEach(([x, y, r, col, a], i) => { dot(x, y, r, col); if (i < 12) return; c.beginPath(); c.arc(x, y, r, a - 1.15, a + 1.15); c.lineWidth = 1.2; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); });
+    // speed lines and a dizzy curl, somewhere different in every drawing
+    for (let i = 0; i < 4; i++) { const a = rnd(i + 120) * TAU, R = 29 + rnd(i + 130) * 6; c.beginPath(); c.arc(0, 0, R, a, a + 0.5); c.lineWidth = 1.1; c.strokeStyle = INK; c.stroke(); }
+    const ox = (rnd(150) - 0.5) * 24, oy = (rnd(151) - 0.5) * 20, p = []; for (let k = 0; k < 20; k++) { const a = k * 0.45 + f; p.push([ox + cos(a) * k * 0.3, oy + sin(a) * k * 0.3]); } line(c, p, 1.2, INK);
+  }
+  // what flies off a scuffle: a star, a bolt, a bang, a curl
+  function oof(c, i) {
+    const col = CANDY[[1, 5, 0, 3][i]];
+    if (i === 0) { star(c, 0, 0, 7.6, INK); star(c, 0, 0, 5.6, col); }
+    else if (i === 1) { const z = [[-2, -7], [3.5, -7], [1, -1.6], [4.4, -1.6], [-2.6, 7.4], [-0.6, 0.8], [-4, 0.8]]; line(c, [...z, z[0]], 2.2, INK); poly(c, z, col); }
+    else if (i === 2) { line(c, [[0.6, -6], [0, 1.2]], 4.6, INK); blob(c, -0.2, 5.6, 2.5, 2.5, INK); line(c, [[0.6, -6], [0, 1.2]], 2.6, col); blob(c, -0.2, 5.6, 1.5, 1.5, col); }
+    else { const p = []; for (let k = 0; k < 20; k++) p.push([cos(k * 0.5) * k * 0.33, sin(k * 0.5) * k * 0.33]); line(c, p, 3, INK); line(c, p, 1.5, col); }
+  }
   function carny(c, i) {
     if (i === 0) { [-3.6, 3.6].forEach(x => { blob(c, x, -3.9, 2, 2, '#a8683a'); blob(c, x, -3.9, 1, 1, '#f0c8a0'); }); blob(c, 0, 0, 5.6, 5.1, '#b87844'); blob(c, 0, 1.8, 2.6, 2, '#f4d8b4'); blob(c, 0, 0.9, 1, 0.7, '#2a1610'); [-2, 2].forEach(x => blob(c, x, -1, 0.7, 0.8, '#2a1610')); soft(c, [[0, 5.2], [-3.4, 3.8], [-3.2, 6.8]], '#ff4a5a'); soft(c, [[0, 5.2], [3.4, 3.8], [3.2, 6.8]], '#ff4a5a'); }
     if (i === 1) { c.beginPath(); c.ellipse(0, 0, 5.6, 4.8, 0, 0, TAU); c.lineWidth = 2.4; c.strokeStyle = '#ff5a4a'; c.stroke(); for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(0, 0, 5.6, 4.8, 0, k * TAU / 6, k * TAU / 6 + 0.5); c.strokeStyle = '#ffffff'; c.stroke(); } }
@@ -78,7 +100,8 @@ const WizardArt = (() => {
   return { COUNT, phew,
     build(s) {
       Paint.sheet(s, 'wiz', 36, 32, COUNT, frame, { ox: 18, oy: 29, rim: 0.55, outline: 0.42, shade: 0.3 });
-      Paint.sheet(s, 'wild', 16, 14, 8, wild, { ox: 8, oy: 7, outline: 0.3, hd: 6 }); Paint.sheet(s, 'carny', 20, 22, 7, carny, { ox: 10, oy: 11, outline: 0.45, hd: 6 });
+      Paint.sheet(s, 'wild', 16, 14, 8, wild, { ox: 8, oy: 7, outline: 0.3, hd: 6 }); Paint.sheet(s, 'brawl', 112, 106, 4, brawl, { ox: 56, oy: 53, hd: 4 }); Paint.sheet(s, 'oof', 18, 18, 4, oof, { ox: 9, oy: 9, hd: 6 }); Paint.sheet(s, 'carny', 20, 22, 7, carny, { ox: 10, oy: 11, outline: 0.45, hd: 6 });
+      Paint.image(s, 'streamer', 60, 9, c => { const p = []; for (let x = 0; x <= 60; x += 1) p.push([x, sin(x * 0.42) * 2.8 * Math.min(1, x / 12)]); line(c, p, 1.5, '#ffffff'); }, { ox: 0, oy: 4.5, hd: 5 }); Paint.image(s, 'blush', 7, 4, c => { [-1.9, 1.9].forEach(x => blob(c, x, 0, 1.4, 0.95, 'rgba(255,70,90,.8)')); }, { ox: 3.5, oy: 2, hd: 8 });
       Paint.image(s, 'iceblock', 24, 26, c => { rr(c, -10, -24, 20, 24, 3, lin(c, -10, -24, 10, 0, ['rgba(220,248,255,.75)', 'rgba(110,190,250,.45)', 'rgba(190,236,255,.7)'])); line(c, [[-7, -20], [-7, -11]], 1.2, 'rgba(255,255,255,.9)'); line(c, [[-4, -21], [-4, -18]], 1, 'rgba(255,255,255,.8)'); line(c, [[3, -5], [6, -9], [5, -13]], 0.5, 'rgba(255,255,255,.7)'); }, { ox: 12, oy: 25, hd: 5 });
       Paint.image(s, 'splat', 18, 16, c => { [[0, 0, 5], [-4, -2, 2.6], [4, -1.6, 2.8], [2.4, 3.4, 2.4], [-3, 3.4, 2.6], [0, -4, 2.6], [-6.6, 1.6, 1.2], [6.8, 3, 1]].forEach(([x, y, r]) => blob(c, x, y, r, r * 0.9, '#fffaf0')); blob(c, 1.4, -1, 1.2, 1.1, '#e03a3a'); soft(c, [[-3, 1], [-1, 2.4], [0.4, 1]], '#d89a4a'); }, { ox: 9, oy: 8, outline: 0.3, hd: 6 });
     },
