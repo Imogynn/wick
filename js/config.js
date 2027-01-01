@@ -1,5 +1,15 @@
 // Shared constants. Tweak gameplay feel here.
-const FONT = '"Press Start 2P", monospace';
+const FONT = 'Nunito, "Trebuchet MS", sans-serif';                       // reading text
+const FONT_TITLE = '"Cinzel Decorative", Georgia, serif';                 // titles
+const FONT_POW = 'Bangers, Impact, sans-serif';                           // comic shouts
+
+// The screen is laid out in 960x540 units and drawn at RES times that (2 = 1080p). The world shows 480x270 units.
+const VIEW_W = 960, VIEW_H = 540;
+const RES = (() => { const m = /[?&]res=([\d.]+)/.exec(location.search); return m ? Math.max(1, Math.min(4, +m[1])) : 2; })();
+// A zoomed camera pivots on its centre, so anything with a scrollFactor other than 1 needs this nudge to line up
+// with the top-left of the view: position + offset * (1 - scrollFactor).
+const SCROLL_OX = (VIEW_W * RES - VIEW_W / 2) / 2, SCROLL_OY = (VIEW_H * RES - VIEW_H / 2) / 2;
+const uiCamera = scene => scene.cameras.main.setOrigin(0, 0).setZoom(RES);
 
 const PAL = {
   abyss0: 0x05070d, abyss1: 0x0a0f1c, abyss2: 0x111a2e,
