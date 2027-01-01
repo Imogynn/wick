@@ -20,9 +20,17 @@ class Darkness {
   // faint, constant light that isn't worth a real one: windows, things you need to be able to find
   hint(x, y, r, a, tint = 0xffffff, owner = null) { this.fixed.push({ x, y, r, a, tint, owner }); }
 
+  // Daylight: a tiny picture with one pixel per tile, white in the open and as dark as Christmas down a burrow, stretched over the world. Smoothing does the rest
+  daylight(map, W, H) {
+    const s = this.s, b = 3, cv = Paint.canvas(W + b * 2, H + b * 2), c = cv.getContext('2d'), key = 'daymask', A = Paint.rgb(DARK.ambient);
+    for (let y = -b; y < H + b; y++) for (let x = -b; x < W + b; x++) { const v = map[Phaser.Math.Clamp(y, 0, H - 1) * W + Phaser.Math.Clamp(x, 0, W - 1)]; c.fillStyle = `rgb(${[255, 253, 246].map((q, i) => Math.round(A[i] + (q - A[i]) * v)).join()})`; c.fillRect(x + b, y + b, 1, 1); }
+    if (s.textures.exists(key)) s.textures.remove(key); s.textures.addCanvas(key, cv); this.sun = s.make.image({ key, add: false }).setOrigin(0).setScale(16); this.day = { map, W, H, b };
+  }
+  dayAt(x, y) { const d = this.day; if (!d) return 0; return d.map[Phaser.Math.Clamp(Math.floor(y / 16), 0, d.H - 1) * d.W + Phaser.Math.Clamp(Math.floor(x / 16), 0, d.W - 1)]; }
+
   // 0 = lost in the dark, 1 = plainly visible
   level(x, y) {
-    if (this.lift) return 1; let v = 0;
+    if (this.lift) return 1; let v = this.dayAt(x, y);
     for (const l of this.s.lights.lights) { const d = Math.hypot(l.x - x, l.y - y) / (l.radius * 1.15); if (d < 1) v += Math.min(1, l.intensity * 0.8) * (1 - d) * (1 - d * 0.3); }
     return Math.min(1, v);
   }
@@ -30,7 +38,7 @@ class Darkness {
   update() {
     const v = this.s.cameras.main.worldView, p = DARK.pad, ox = v.x - p, oy = v.y - p, rt = this.rt, st = this.stamp;
     rt.setVisible(!this.lift); if (this.lift) return;
-    rt.fill(DARK.ambient, 1); rt.beginDraw();
+    rt.fill(DARK.ambient, 1); rt.beginDraw(); if (this.day) rt.batchDraw(this.sun, -this.day.b * 16 - ox, -this.day.b * 16 - oy);
     const put = (x, y, r, a, tint) => { if (a <= 0.01 || x + r < ox || x - r > v.right + p || y + r < oy || y - r > v.bottom + p) return; st.setScale(r / 32).setTint(tint).setAlpha(Math.min(1, a)); rt.batchDraw(st, x - ox, y - oy); };
     for (const l of this.s.lights.lights) {
       const k = c => Math.round(255 * (0.55 + 0.45 * Math.min(1, c)));                 // mostly reveals, slightly colours

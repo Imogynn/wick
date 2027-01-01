@@ -11,7 +11,7 @@ class Secrets {
   static id(level) { return `${LEVELS[level].key}:song`; }
   static owned(registry) { const got = registry.get('collected') || {}; return SONGBOOK.filter((_, i) => got[Secrets.id(i)]); }
   // what a level should be playing: the player's pick, else its own carol once found, else the usual
-  static tune(registry, level) { const own = Secrets.owned(registry).map(q => q[0]), pick = registry.get('tune'); return own.includes(pick) ? pick : own.includes(SONGBOOK[level][0]) ? SONGBOOK[level][0] : LEVELS[level].music; }
+  static tune(registry, level) { const own = Secrets.owned(registry).map(q => q[0]), pick = registry.get('tune'); return own.includes(pick) ? pick : SONGBOOK[level] && own.includes(SONGBOOK[level][0]) ? SONGBOOK[level][0] : LEVELS[level].music; }
 
   add(o, treat) {
     const s = this.s, im = s.physics.add.image(o.x + 16, o.y + 3, 'secret').setDepth(4.5), found = !!(s.registry.get('ledges') || {})[`${s.levelIndex}:${o.id}`];

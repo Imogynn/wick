@@ -12,9 +12,59 @@ const THEMES = [
 // everything is soot-stained and drained of colour
 THEMES.forEach(T => { const g = (c, t) => Paint.mix(c, '#0b0d14', t); T.sky = T.sky.map((c, i) => g(c, [0.6, 0.55, 0.5][i])); ['far', 'mid', 'near'].forEach(k => { T[k] = g(T[k], 0.45); }); if (T.wall) T.wall = T.wall.map(c => Paint.mix(c, '#3a3a40', 0.45)); T.stone = T.stone.map(c => Paint.mix(c, '#45454c', 0.45)); });
 
+// Easter is painted in daylight: no soot, earth instead of masonry, and the dark only down the rabbit holes
+const spring = (sky, far, mid, near, o = {}) => THEMES.push({ day: true, sky, far, mid, near, wall: null, stone: ['#b98656', '#7a5234'], cap: 'lawn', vista: 'meadow', ray: 0xfff2c0, mist: 0xfff4e0, mote: 0xfffbe0, petal: 0xffc4dc, ...o });
+spring(['#4fa8e8', '#9ad6f6', '#fdf3d8'], '#9cc8b4', '#7cba74', '#4f9a52'); spring(['#58a4e4', '#aedcf4', '#ffe9e0'], '#a8c4c8', '#8cbc78', '#5a9a4c', { petal: 0xffffff });
+spring(['#5f9be0', '#bcd8f4', '#ffe4c4'], '#b4c0c0', '#98b868', '#6a9644', { petal: 0xffe08a }); spring(['#5a5aa8', '#e08a90', '#ffd08a'], '#a87c98', '#86688a', '#4c5a5c', { ray: 0xffc890, mist: 0xffc8a8, petal: 0xffa8c0 });
+
 const WorldArt = {
+  // how much sky reaches each tile. It spills a few tiles into an opening and hardly at all through earth
+  skylight(info) {
+    const { W, H, solid } = info, L = new Float32Array(W * H), q = [];
+    for (let x = 0; x < W; x++) for (let y = 0; y < H && !solid(x, y); y++) { L[y * W + x] = 1; q.push(y * W + x); }
+    while (q.length) { const i = q.shift(), x = i % W, y = (i - x) / W, here = solid(x, y); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (a < 0 || b < 0 || a >= W || b >= H) continue; const there = solid(a, b), v = L[i] - (here ? there ? 0.19 : 0.72 : there ? 0.02 : 0.17); if (v > L[b * W + a] + 0.001) { L[b * W + a] = v; q.push(b * W + a); } } }
+    for (let i = 0; i < L.length; i++) if (solid(i % W, Math.floor(i / W))) L[i] = Math.max(L[i], 0.1); return L;
+  },
+  daySky(w, h, T) {
+    const { lin, rad, blob, hash } = Paint, cv = Paint.canvas(w, h), c = cv.getContext('2d'), sx = w * 0.68, sy = h * 0.22; c.fillStyle = lin(c, 0, 0, 0, h, T.sky); c.fillRect(0, 0, w, h);
+    blob(c, sx, sy, 260, 260, rad(c, sx, sy, 260, [[0, 'rgba(255,250,220,.85)'], [0.14, 'rgba(255,246,205,.45)'], [1, 'rgba(255,240,200,0)']])); blob(c, sx, sy, 30, 30, '#fffdf0');
+    for (let k = 0; k < 9; k++) { const x = hash(k, 21) * w, y = h * (0.08 + hash(k, 22) * 0.42), s = 0.6 + hash(k, 23) * 0.9; for (const [dy, col] of [[5, 'rgba(190,212,236,.5)'], [0, 'rgba(255,255,255,.78)']]) for (let j = 0; j < 6; j++) blob(c, x + (j - 2.5) * 24 * s, y + dy * s - Math.sin(j / 5 * Math.PI) * 11 * s, (17 + hash(k, j, 24) * 11) * s, (11 + hash(k, j, 25) * 7) * s, col); }
+    return cv;
+  },
+  // rolling hills with round trees; cottages in the middle distance; a hedge with painted eggs in it up close
+  meadow(w, h, T, layer) {
+    const { hash, noise, lin, blob, mix, poly } = Paint, hd = 2, cv = Paint.canvas(w * hd, h * hd), c = cv.getContext('2d'); c.scale(hd, hd); const col = [T.far, T.mid, T.near][layer], base = h * [0.6, 0.74, 0.9][layer], s = layer * 40 + 3, amp = [46, 30, 14][layer], top = x => base - noise(x / [130, 90, 60][layer], s) * amp - noise(x / 31, s + 1) * amp * 0.16;
+    const egg = (x, y, r, hue) => { c.beginPath(); c.moveTo(x, y - r * 1.35); c.bezierCurveTo(x + r * 0.9, y - r * 1.2, x + r * 1.25, y + r, x, y + r); c.bezierCurveTo(x - r * 1.25, y + r, x - r * 0.9, y - r * 1.2, x, y - r * 1.35); c.fillStyle = hue; c.fill(); };
+    const tree = (x, r) => { const y = top(x), g = mix(col, '#2c6a3a', [0.1, 0.3, 0.35][layer]), pink = hash(x | 0, s) > 0.6; c.fillStyle = mix(col, '#5a3a2a', 0.6); c.fillRect(x - r * 0.12, y - r * 1.2, r * 0.24, r * 1.4); const a = pink ? mix(col, '#ffb4d0', 0.6) : g; blob(c, x, y - r * 1.9, r, r * 0.95, a); blob(c, x - r * 0.6, y - r * 1.4, r * 0.7, r * 0.6, a); blob(c, x + r * 0.6, y - r * 1.45, r * 0.72, r * 0.6, a); blob(c, x - r * 0.25, y - r * 2.15, r * 0.55, r * 0.45, mix(a, '#ffffff', 0.22)); };
+    for (let k = 0, x = 10; x < w; k++) { tree(x, [7, 14, 22][layer] * (0.7 + hash(k, s) * 0.6)); x += [34, 70, 150][layer] * (0.5 + hash(k, s, 1)); }
+    if (layer === 1) for (let k = 0, x = 60; x < w; k++) { const y = top(x) + 3; c.fillStyle = mix(col, '#fff2d8', 0.7); c.fillRect(x - 11, y - 15, 22, 17); poly(c, [[x - 15, y - 14], [x, y - 28], [x + 15, y - 14]], mix(col, '#c86a5a', 0.65)); c.fillStyle = mix(col, '#6a4a3a', 0.6); c.beginPath(); c.roundRect(x - 3, y - 9, 6, 11, [3, 3, 0, 0]); c.fill(); x += 170 + hash(k, s, 4) * 160; }
+    c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 2) c.lineTo(x, top(x)); c.lineTo(w, h); c.fillStyle = lin(c, 0, base - amp, 0, h, [mix(col, '#ffffff', 0.25), col, mix(col, '#1c3a2a', 0.25)]); c.fill();
+    if (layer === 2) for (let k = 0, x = 4; x < w; k++) { const r = 9 + hash(k, s, 7) * 8; blob(c, x, top(x) + 1, r, r * 0.8, mix(col, k % 2 ? '#2c6a3a' : '#8ac86a', 0.3)); if (hash(k, s, 8) > 0.72) egg(x + 4, top(x) - 1, 5, ['#f6a8c0', '#a8d8f6', '#ffe08a', '#c8a8f0'][k % 4]); x += r * 1.1; }
+    return cv;
+  },
+  // standing just behind the path: blossom trees, a fence, flowers. And the earth at the back of every burrow
+  meadowChunk(x0, w, info, T) {
+    const hd = 2, { lin, hash, line, blob, mix } = Paint, { W, H, solid, sun } = info, h = H * 16, cv = Paint.canvas(w * hd, h * hd), c = cv.getContext('2d'); c.setTransform(hd, 0, 0, hd, -x0 * hd, 0);
+    const shaft = (x, y) => solid(x, H - 1) && [-1, 1].every(d => { for (let i = 1; i < 4; i++) { if (solid(x + d * i, y)) return true; if (sun[y * W + x + d * i] < 0.999) return true; } return false; });
+    const cave = (x, y) => x >= 0 && x < W && y >= 0 && y < H && !solid(x, y) && (sun[y * W + x] < 0.999 || shaft(x, y)), surf = x => { for (let y = 0; y < H; y++) if (solid(x, y)) return y * 16; return null; }, a = Math.max(0, Math.floor(x0 / 16) - 8), b = Math.min(W, Math.ceil((x0 + w) / 16) + 8);
+    for (let x = a; x < b; x++) { const y = surf(x), q = hash(x, 401), px = x * 16 + 8; if (y == null || y > h - 40) continue; const flat = surf(x - 1) === y && surf(x + 1) === y;
+      if (flat && q < 0.1) { const r = 24 + hash(x, 402) * 16, k = hash(x, 403), A = k > 0.45 ? ['#ffd8e8', '#f6a4c4', '#d878a0'] : ['#c4e88a', '#84c05a', '#4e8a44']; c.globalAlpha = 0.96; line(c, [[px, y + 2], [px + 3, y - r * 0.9], [px + (k - 0.5) * 16, y - r * 2]], 6, '#7a5138'); line(c, [[px + 1, y - r], [px + r * 0.5, y - r * 1.7]], 3, '#7a5138'); line(c, [[px, y - r * 0.8], [px - r * 0.5, y - r * 1.5]], 3, '#7a5138');
+        for (let j = 0; j < 26; j++) { const an = hash(x, j, 404) * 6.28, d = Math.sqrt(hash(x, j, 405)) * r; blob(c, px + Math.cos(an) * d * 1.25, y - r * 2.1 + Math.sin(an) * d * 0.75, 7 + hash(x, j, 406) * 6, 6 + hash(x, j, 407) * 4, A[j < 9 ? 2 : j < 18 ? 1 : 0]); } c.globalAlpha = 1; }
+      else if (flat && hash(Math.floor(x / 7), 408) < 0.45) { [3, 11].forEach(o => { c.beginPath(); c.roundRect(x * 16 + o, y - 17, 3.4, 19, [2, 2, 0, 0]); c.fillStyle = lin(c, 0, y - 17, 0, y, ['#fffaf0', '#d8cdbc']); c.fill(); }); c.fillStyle = '#efe6d6'; c.fillRect(x * 16 - 0.5, y - 13, 17, 2.4); c.fillRect(x * 16 - 0.5, y - 6.5, 17, 2.4); }
+      if (flat && hash(x, 409) < 0.6) for (let j = 0; j < 4; j++) { const fx = x * 16 + hash(x, j, 410) * 16, fh = 5 + hash(x, j, 411) * 8, col = ['#ff8fb0', '#ffe066', '#ffffff', '#b89cf6', '#ff9a5a'][Math.floor(hash(x, j, 412) * 5)]; line(c, [[fx, y + 1], [fx + 0.6, y - fh]], 0.8, '#4e8a44'); for (let p = 0; p < 5; p++) blob(c, fx + 0.6 + Math.cos(p * 1.257) * 1.5, y - fh + Math.sin(p * 1.257) * 1.5, 1.15, 1.15, col); blob(c, fx + 0.6, y - fh, 0.9, 0.9, '#f6b02a'); } }
+    // burrows: packed earth, roots, the odd pebble
+    c.beginPath(); for (let x = a; x < b; x++) for (let y = 0; y < H; y++) if (cave(x, y)) { const l = cave(x - 1, y) || solid(x - 1, y), r = cave(x + 1, y) || solid(x + 1, y); c.roundRect(x * 16 - (l ? 2 : -3 + hash(y, x) * 5), y * 16 - 2, 16 + (l ? 2 : -3) + (r ? 2 : -2 - hash(y, x, 2) * 3), 20, 2); }
+    c.fillStyle = '#6b4a34'; c.fill(); c.save(); c.clip(); for (let k = Math.floor(x0 / 9) - 2; k < (x0 + w) / 9 + 2; k++) for (let j = 0; j < h / 9; j++) { const q = hash(k, j, 420), x = k * 9 + q * 8, y = j * 9 + hash(k, j, 421) * 8; if (q > 0.35) blob(c, x, y, 3 + q * 5, 2 + q * 3, q > 0.7 ? 'rgba(150,108,74,.4)' : 'rgba(58,36,26,.4)'); if (q > 0.94) blob(c, x, y, 2.6, 2, '#a08c7a'); }
+    for (let k = Math.floor(x0 / 37) - 1; k < (x0 + w) / 37 + 1; k++) { const x = k * 37 + hash(k, 430) * 20; for (let y = 0; y < H; y++) if (solid(Math.floor(x / 16), y) && cave(Math.floor(x / 16), y + 1)) { const L = 14 + hash(k, y, 431) * 34, Y = (y + 1) * 16 - 2; line(c, [[x, Y], [x + 5, Y + L * 0.5], [x - 2 + hash(k, 432) * 8, Y + L]], 1.7, '#4a3022'); line(c, [[x + 3, Y + L * 0.4], [x + 11, Y + L * 0.75]], 0.9, '#4a3022'); } } c.restore();
+    return cv;
+  },
+  soil(c, x0, x1, h, cols, keep) {
+    const { hash, mix, blob } = Paint; c.fillStyle = cols[1]; c.fillRect(x0 - 20, 0, x1 - x0 + 40, h);
+    for (let k = Math.floor(x0 / 7) - 2; k * 7 < x1 + 14; k++) for (let j = 0; j * 7 < h; j++) { const q = hash(k, j, 501), x = k * 7 + q * 7, y = j * 7 + hash(k, j, 502) * 7; if (!keep(x - 6, y - 6, 12, 12)) continue; blob(c, x, y, 3 + q * 5, 2.4 + q * 3, mix(cols[1], q > 0.5 ? cols[0] : '#3c2418', 0.2 + hash(j, k, 503) * 0.45)); if (q > 0.9) { blob(c, x, y, 2.4, 1.9, '#8f7a68'); blob(c, x - 0.6, y - 0.6, 1.3, 0.9, '#c8b6a0'); } else if (q < 0.04) { blob(c, x, y, 1.6, 1.3, '#f2e8d4'); } }
+  },
   // ---------- parallax ----------
   sky(w, h, T) {
+    if (T.day) return this.daySky(w, h, T);
     const { rad, lin, blob, hash } = Paint, cv = Paint.canvas(w, h), c = cv.getContext('2d');
     c.fillStyle = lin(c, 0, 0, 0, h, T.sky); c.fillRect(0, 0, w, h);
     for (let i = 0; i < 170; i++) { const a = 0.25 + hash(i, 3) * 0.75; blob(c, hash(i, 1) * w, hash(i, 2) * h * 0.65, 0.4 + hash(i, 4) * 0.9, 0.4 + hash(i, 4) * 0.9, `rgba(255,255,255,${a})`); }
@@ -25,6 +75,7 @@ const WorldArt = {
   },
   // one silhouette strip; units, hd 2. layer 0 far .. 2 near
   strip(w, h, T, layer) {
+    if (T.day) return this.meadow(w, h, T, layer);
     const { hash, noise, poly, lin, line, blob } = Paint, hd = 2, cv = Paint.canvas(w * hd, h * hd), c = cv.getContext('2d'); c.scale(hd, hd);
     const col = [T.far, T.mid, T.near][layer], hi = Paint.mix(col, T.sky[2], [0.45, 0.28, 0.14][layer]), base = h * [0.62, 0.74, 0.88][layer], s = layer * 100 + 7;
     c.fillStyle = lin(c, 0, base - 90, 0, h, [hi, col, Paint.mix(col, '#04060f', 0.35)]);
@@ -132,10 +183,10 @@ const WorldArt = {
     c.fillStyle = mix(T.stone[1], '#070918', 0.72); c.fill();
     c.globalCompositeOperation = 'source-atop';
     const near = (x, y, ww, rh) => { for (let i = Math.floor(x / 16); i <= (x + ww) / 16; i++) for (let j = Math.floor(y / 16); j <= (y + rh) / 16; j++) if (i >= 0 && i < W && j >= 0 && j < H && solid(i, j)) return true; return false; };
-    this.masonry(c, x0, x0 + w, 0, h, 8, T.stone, 91, near, 0.5);
+    if (T.day) this.soil(c, x0, x0 + w, h, T.stone, near); else this.masonry(c, x0, x0 + w, 0, h, 8, T.stone, 91, near, 0.5);
     // the rock falls away into darkness the deeper it goes
     const D = Paint.canvas(cols + 4, H + 4), dc = D.getContext('2d');
-    for (let y = -2; y < H + 2; y++) for (let x = cx0 - 2; x < cx0 + cols + 2; x++) { let d = 9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (!S(x + i, y + j)) d = Math.min(d, Math.max(Math.abs(i), Math.abs(j))); dc.fillStyle = `rgba(5,6,18,${d <= 1 ? 0.04 : d === 2 ? 0.62 : d === 3 ? 0.88 : 0.97})`; dc.fillRect(x - cx0 + 2, y + 2, 1, 1); }
+    for (let y = -2; y < H + 2; y++) for (let x = cx0 - 2; x < cx0 + cols + 2; x++) { let d = 9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (!S(x + i, y + j)) d = Math.min(d, Math.max(Math.abs(i), Math.abs(j))); dc.fillStyle = T.day ? `rgba(40,22,16,${d <= 1 ? 0 : d === 2 ? 0.28 : d === 3 ? 0.5 : 0.66})` : `rgba(5,6,18,${d <= 1 ? 0.04 : d === 2 ? 0.62 : d === 3 ? 0.88 : 0.97})`; dc.fillRect(x - cx0 + 2, y + 2, 1, 1); }
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(D, x0 - 32, -32, (cols + 4) * 16, (H + 4) * 16);
     for (let y = 0; y < H; y++) for (let x = a; x < b; x++) if (x >= 0 && x < W && solid(x, y)) { const px = x * 16, py = y * 16;      // light catches the edges
       if (!S(x - 1, y)) { c.fillStyle = lin(c, px, 0, px + 5, 0, [Paint.css(mix(T.stone[0], '#ffffff', 0.4), 0.55), Paint.css(T.stone[0], 0)]); c.fillRect(px - 3, py, 8, 16.2); }
@@ -145,7 +196,7 @@ const WorldArt = {
 
     // icicles / roots under overhangs
     for (let y = 0; y < H - 1; y++) for (let x = a; x < b; x++) if (x > 0 && x < W - 1 && solid(x, y) && !S(x, y + 1)) for (let k = 0; k < 3; k++) { const q = hash(x * 7 + k, y, 81); if (q < 0.35) continue; const px = x * 16 + k * 5.3 + 2, py = y * 16 + 15.5, l = 3 + q * q * (T.cap === 'ice' ? 22 : 13), ww = 1 + q * 1.4;
-      if (T.cap === 'moss' || T.cap === 'grass') { line(c, [[px, py], [px + 1.6, py + l * 0.6], [px - 0.6, py + l * 1.4]], 0.9, T.cap === 'moss' ? '#2f8a6c' : '#3a3150'); if (T.cap === 'moss') blob(c, px - 0.6, py + l * 1.4, 1.1, 1.4, '#7dffd0'); }
+      if (T.cap === 'moss' || T.cap === 'grass' || T.day) { line(c, [[px, py], [px + 1.6, py + l * 0.6], [px - 0.6, py + l * 1.4]], 0.9, T.cap === 'moss' ? '#2f8a6c' : '#3a3150'); if (T.cap === 'moss') blob(c, px - 0.6, py + l * 1.4, 1.1, 1.4, '#7dffd0'); }
       else Paint.poly(c, [[px - ww, py], [px + ww, py], [px + 0.1, py + l]], lin(c, px - ww, 0, px + ww, 0, ['#ffffff', '#a8d4ff', '#5e94d8'])); }
 
     // wooden walkways
@@ -156,16 +207,16 @@ const WorldArt = {
 
     // what has settled on top: snow, ice, moss or frosty grass
     const top = (x, y) => (x >= 0 && x < W && y > 0 && solid(x, y) && !solid(x, y - 1)) ? 1 : plank(x, y) ? 2 : 0;
-    const P = { snow: ['#c6ccd8', '#9aa3b6', '#4b5368'], ice: ['#cfe2ec', '#86a9bd', '#34536c'], moss: ['#7f9c78', '#3f6650', '#16302a'], grass: ['#8a9280', '#46564a', '#1a2622'] }[T.cap];
+    const P = { snow: ['#c6ccd8', '#9aa3b6', '#4b5368'], ice: ['#cfe2ec', '#86a9bd', '#34536c'], moss: ['#7f9c78', '#3f6650', '#16302a'], grass: ['#8a9280', '#46564a', '#1a2622'], lawn: ['#b4e46a', '#62b548', '#2f7a38'] }[T.cap];
     for (let y = 1; y < H; y++) for (let x = a; x < b; x++) { const k = top(x, y); if (!k || top(x - 1, y) === k && x > a) continue; let e = x; while (e < b + 1 && top(e, y) === k) e++;
       const L = x * 16 - (x === a && top(x - 1, y) === k ? 8 : k === 1 && S(x - 1, y) ? 0 : 1.4), R = e * 16 + (k === 1 && S(e, y) ? 0 : 1.4), Y = y * 16, thin = k === 2, up = q => { const edge = Math.min(1, Math.max(0, Math.min(q - L, R - q) / 4)); return Y - Math.sqrt(edge) * ((thin ? 0.7 : 1.1) + noise(q / 11, y) * (thin ? 0.7 : 1.5)); }, dn = q => { const edge = Math.min(1, Math.max(0, Math.min(q - L, R - q) / 3)); return Y + (thin ? 0.3 + noise(q / 5, y + 9) * 1.4 : 1.6 + Math.pow(noise(q / 4.2, y + 9), 2) * 6.5 * (0.4 + edge * 0.6)); };
       const sh = o => { c.beginPath(); c.moveTo(L, Y + 1); for (let q = L; q <= R; q += 0.8) c.lineTo(q, up(q) + o); c.lineTo(R, Y + 1 + o); for (let q = R; q >= L; q -= 0.8) c.lineTo(q, dn(q) + o); c.closePath(); };
       if (!thin) { sh(1.7); c.fillStyle = 'rgba(6,8,30,.45)'; c.fill(); } sh(0); c.fillStyle = lin(c, 0, Y - 2.4, 0, Y + 7, P); c.fill();
       c.beginPath(); for (let q = L + 1; q <= R - 1; q += 0.8) c.lineTo(q, up(q) + 0.35); c.lineWidth = 0.55; c.lineJoin = 'round'; c.strokeStyle = 'rgba(226,232,246,.55)'; c.stroke();
-      if (T.cap === 'grass' || T.cap === 'moss') for (let q = Math.ceil(L); q < R; q += 1.3) { const z = hash(Math.round(q * 10), y, 5); if (z > 0.3 && !thin) line(c, [[q, Y], [q + (z - 0.5) * 2, Y - 2 - z * 2], [q + (z - 0.4) * 4, Y - 2.6 - z * 4]], 0.5, T.cap === 'moss' ? ['#2c9a78', '#7dffc4', '#4fd0a0'][Math.floor(z * 30) % 3] : ['#3d7c5a', '#a9dcb4', '#e8f4ff'][Math.floor(z * 30) % 3]); }
+      if (T.cap === 'grass' || T.cap === 'moss' || T.day) for (let q = Math.ceil(L); q < R; q += 1.3) { const z = hash(Math.round(q * 10), y, 5); if (z > 0.3 && !thin) line(c, [[q, Y], [q + (z - 0.5) * 2, Y - 2 - z * 2], [q + (z - 0.4) * 4, Y - 2.6 - z * 4]], 0.5, T.day ? ['#4c9c3e', '#8ed256', '#c8f08a'][Math.floor(z * 30) % 3] : T.cap === 'moss' ? ['#2c9a78', '#7dffc4', '#4fd0a0'][Math.floor(z * 30) % 3] : ['#3d7c5a', '#a9dcb4', '#e8f4ff'][Math.floor(z * 30) % 3]); }
       else for (let q = L; q < R; q += 7) { const z = hash(Math.round(q), y, 6); if (z > 0.55) blob(c, q + z * 5, Y + z * 1.6, 0.35, 0.35, '#ffffff'); } }
     // pits sink into black
-    for (let x = cx0; x < cx0 + cols; x++) if (x < W && !solid(x, H - 1)) { c.globalCompositeOperation = 'destination-over'; c.fillStyle = lin(c, 0, (H - 2.1) * 16, 0, H * 16, ['rgba(3,4,14,0)', 'rgba(3,4,14,.9)', 'rgba(2,3,10,1)']); c.fillRect(x * 16 - 0.2, (H - 2.1) * 16, 16.4, 2.1 * 16); c.globalCompositeOperation = 'source-over'; }
+    for (let x = cx0; x < cx0 + cols; x++) if (x < W && !solid(x, H - 1)) { c.globalCompositeOperation = 'destination-over'; c.fillStyle = lin(c, 0, (H - 2.1) * 16, 0, H * 16, T.day ? ['rgba(120,200,240,0)', 'rgba(90,176,226,.9)', 'rgba(38,104,170,1)'] : ['rgba(3,4,14,0)', 'rgba(3,4,14,.9)', 'rgba(2,3,10,1)']); c.fillRect(x * 16 - 0.2, (H - 2.1) * 16, 16.4, 2.1 * 16); c.globalCompositeOperation = 'source-over'; }
     return cv;
   },
 
@@ -178,6 +229,7 @@ const WorldArt = {
     const g = new Uint8Array(W * H), p = new Uint8Array(W * H), pillars = new Set();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { g[y * W + x] = at(gl, x, y) ? 1 : 0; p[y * W + x] = at(pl, x, y) ? 1 : 0; if (at(bg, x, y) === 13) pillars.add(x); }
     const info = { W, H, pillars, torches: scene.torches, solid: (x, y) => g[y * W + x] === 1, plank: (x, y) => x >= 0 && x < W && p[y * W + x] === 1 };
+    if (T.day) { info.sun = this.skylight(info); scene.dark.daylight(info.sun, W, H); }
     const wins = T.wall ? this.windows(info) : [], mw = W * 16, mh = H * 16, tex = scene.textures, pre = 'w:' + key + ':';
     // paintings are kept while you retry a level, and dropped when you move on
     tex.getTextureKeys().filter(k => k.startsWith('w:') && !k.startsWith(pre)).forEach(k => tex.remove(k));
@@ -190,9 +242,9 @@ const WorldArt = {
 
     const vw = 480, vh = 270, par = (f) => [vw + (mw - vw) * f, vh + (mh - vh) * f];
     put('sky', SCROLL_OX, SCROLL_OY, vw, vh, () => this.sky(vw * 2, vh * 2, T), null, -50).setScrollFactor(0);
-    [0.12, 0.28, 0.5].forEach((f, i) => { const [w, h] = par(f); put('par' + i, SCROLL_OX * (1 - f), SCROLL_OY * (1 - f), w, h, () => this.strip(w, h, T, i), null, -40 + i * 4).setScrollFactor(f).setTint(0xc4cbe4); });
+    [0.12, 0.28, 0.5].forEach((f, i) => { const [w, h] = par(f); put('par' + i, SCROLL_OX * (1 - f), SCROLL_OY * (1 - f), w, h, () => this.strip(w, h, T, i), null, -40 + i * 4).setScrollFactor(f).setTint(T.day ? 0xffffff : 0xc4cbe4); });
 
-    for (let x = 0, i = 0; x < mw; x += 512, i++) { const w = Math.min(512, mw - x); tile('wall' + i, x, w, () => T.wall ? this.wallChunk(x, w, info, T, wins) : this.trunkChunk(x, w, info, T), { scale: 0.75, strength: T.cap === 'ice' ? 2.6 : 1.9 }, 0); }
+    for (let x = 0, i = 0; x < mw; x += 512, i++) { const w = Math.min(512, mw - x); tile('wall' + i, x, w, () => T.wall ? this.wallChunk(x, w, info, T, wins) : T.day ? this.meadowChunk(x, w, info, T) : this.trunkChunk(x, w, info, T), { scale: 0.75, strength: T.cap === 'ice' ? 2.6 : 1.9 }, 0); }
     for (let x = 0, i = 0; x < W; x += 16, i++) { const n = Math.min(16, W - x); tile('gnd' + i, x * 16, n * 16, () => this.groundChunk(x, n, info, T), { scale: 0.375, strength: T.cap === 'ice' ? 2.2 : 1.5 }, 4); }
     jobs.sort((a, b) => a.far - b.far);
     const next = () => { const j = jobs.shift(); if (j) j.go(); else scene.events.off('postupdate', next); };
@@ -204,7 +256,7 @@ const WorldArt = {
 
   // a whisper of light along every footing, drawn above the darkness, and a real glow in the rock beside any drop
   edges(scene, info, T) {
-    const { W, H, solid, plank } = info, put = (key, x, y, w, h, a, tint = T.ray, flip = false) => scene.add.image(x, y, key).setOrigin(0).setDisplaySize(w, h).setFlipX(flip).setAlpha(a).setTint(tint).setBlendMode('ADD').setDepth(33.5);
+    const { W, H, solid, plank } = info, put = (key, x, y, w, h, a, tint = T.ray, flip = false) => scene.add.image(x, y, key).setOrigin(0).setDisplaySize(w, h).setFlipX(flip).setAlpha(T.day ? a * 0.55 : a).setTint(tint).setBlendMode('ADD').setDepth(33.5);
     const top = (x, y) => x >= 0 && x < W && solid(x, y) && !solid(x, y - 1);
     for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) for (const [is, a, deep] of [[top, 0.1, 9], [plank, 0.16, 5]]) {
       if (!is(x, y) || is(x - 1, y)) continue; let e = x; while (is(e, y)) e++; const X = x * 16, E = e * 16, Y = y * 16 - 0.9, pl = is === plank;
@@ -219,7 +271,7 @@ const WorldArt = {
     const mw = scene.mapW, mh = scene.mapH, add = scene.add, ADD = 'ADD'; scene.stockings = [];
     // from the dark you can just make out where the windows are
     wins.forEach(q => scene.dark.hint(q.x + q.w / 2, q.y + q.h * 0.45, q.w * 0.85, 0.2, 0x9fb4dc));
-    if (!T.wall) for (let x = 120; x < mw; x += 260) scene.dark.hint(x, 90, 130, 0.13, 0x9fb0e0);
+    if (!T.wall && !T.day) for (let x = 120; x < mw; x += 260) scene.dark.hint(x, 90, 130, 0.13, 0x9fb0e0);
     // moonlight pouring through the windows
     wins.forEach((q, i) => { const r = add.image(q.x + q.w * 0.5, q.y + q.h * 0.25, 'ray').setOrigin(0.5, 0).setScale(q.w / 64 * 1.15, 3.2).setAngle(-24).setTint(T.ray).setAlpha(0.06).setBlendMode(ADD).setDepth(2.5); scene.tweens.add({ targets: r, alpha: 0.12, duration: 3000 + i * 370, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); });
     if (!T.wall) for (let x = 60; x < mw; x += 190) { const r = add.image(x, 10, 'ray').setOrigin(0.5, 0).setScale(1.5, 3.8).setAngle(-20).setTint(T.ray).setAlpha(0.07).setBlendMode(ADD).setDepth(2.5); scene.tweens.add({ targets: r, alpha: 0.17, duration: 3600 + x, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
@@ -243,9 +295,10 @@ const WorldArt = {
     scene.mists = [[3, 0.2, 9], [27, 0.13, -15]].map(([d, a, v]) => { const m = add.tileSprite(mw / 2, mh - 50, mw, 116, 'mist').setTint(T.mist).setAlpha(a).setBlendMode('SCREEN').setDepth(d); m.v = v; return m; });
     // motes hanging in the light, snow where there is sky
     add.particles(SCROLL_OX, SCROLL_OY, 'px', { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-20, 0, 520, 270) }, lifespan: 6000, speedX: { min: -7, max: 7 }, speedY: { min: -7, max: 3 }, scale: { min: 0.12, max: 0.34 }, alpha: { onEmit: () => 0, onUpdate: (p, k, t) => Math.sin(t * Math.PI) * 0.65 }, tint: T.mote, frequency: 150, blendMode: ADD, advance: 5000 }).setScrollFactor(0).setDepth(28);
-    if (T.cap !== 'moss') add.particles(SCROLL_OX, SCROLL_OY, 'px', { x: { min: -40, max: 560 }, y: -6, lifespan: 9000, speedY: { min: 20, max: 44 }, speedX: { min: -22, max: -6 }, scale: { min: 0.2, max: 0.55 }, alpha: { start: 0.75, end: 0.1 }, frequency: 90, advance: 8000 }).setScrollFactor(0).setDepth(T.wall ? -30 : 28);
+    if (T.day) add.particles(SCROLL_OX, SCROLL_OY, 'px', { x: { min: -40, max: 620 }, y: -6, lifespan: 12000, speedY: { min: 12, max: 26 }, speedX: { min: -30, max: -8 }, scale: { min: 0.4, max: 0.9 }, alpha: { start: 0.9, end: 0.2 }, tint: T.petal, frequency: 420, advance: 9000 }).setScrollFactor(0).setDepth(28);
+    else if (T.cap !== 'moss') add.particles(SCROLL_OX, SCROLL_OY, 'px', { x: { min: -40, max: 560 }, y: -6, lifespan: 9000, speedY: { min: 20, max: 44 }, speedX: { min: -22, max: -6 }, scale: { min: 0.2, max: 0.55 }, alpha: { start: 0.75, end: 0.1 }, frequency: 90, advance: 8000 }).setScrollFactor(0).setDepth(T.wall ? -30 : 28);
     // out-of-focus foreground, below the walking line
-    for (let x = -40, k = 0; x < mw * 1.3; k++) { add.image(x - SCROLL_OX * 0.3, mh + 5, 'fgmound').setOrigin(0.5, 1).setScale(1 + Paint.hash(k, 91) * 0.8, 0.6 + Paint.hash(k, 92) * 0.35).setScrollFactor(1.3, 1).setTint(Phaser.Display.Color.HexStringToColor(Paint.mix(T.near, '#02030a', 0.45)).color).setDepth(60).setAlpha(0.95); x += 90 + Paint.hash(k, 93) * 130; }
+    if (!T.day) for (let x = -40, k = 0; x < mw * 1.3; k++) { add.image(x - SCROLL_OX * 0.3, mh + 5, 'fgmound').setOrigin(0.5, 1).setScale(1 + Paint.hash(k, 91) * 0.8, 0.6 + Paint.hash(k, 92) * 0.35).setScrollFactor(1.3, 1).setTint(Phaser.Display.Color.HexStringToColor(T.day ? Paint.mix(T.near, '#1c4a2c', 0.3) : Paint.mix(T.near, '#02030a', 0.45)).color).setDepth(60).setAlpha(0.95); x += 90 + Paint.hash(k, 93) * 130; }
   },
 
   buildShared(scene) {

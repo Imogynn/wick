@@ -7,11 +7,12 @@ const WIZARD = {
   curl: 0.35,          // odds that a white bolt forgets where it was going and corkscrews,
   rocket: { range: 105, ms: 420, light: 215, glow: 3200, reveal: 4500 },          // how far it goes, how long that takes, how wide and how long it lights the place, how long hidden things show, faintly
   freeze: 1500, dazzle: { r: 105, ms: 1500 }, blink: { range: 200, rest: 2600, slow: 0.35, stuck: 0.13, stuckInWall: 0.8, wiggle: [900, 1900] },          // odds of a slow start; of getting stuck beside a wall, or when aimed right into one
+  flutter: { speed: 36, life: 11 },          // the butterfly: how slowly it wanders towards the furthest monster on the map, and for how many seconds
   whirl: { r: 52, pull: 190, ms: 4800, refill: 25, tick: 420, damage: 1, things: 9, oofs: 6 },
 };
 class Wizard {
   constructor(p) {
-    this.p = p; this.s = p.scene; this.blinkAt = 0; this.whirlAt = 0; this.wait = this.stuck = this.whirl = null; this.iced = []; this.flies = [];
+    this.p = p; this.s = p.scene; this.blinkAt = 0; this.whirlAt = 0; this.wait = this.stuck = this.whirl = null; this.iced = []; this.flies = []; this.hand = new MageHand(this);
     this.em = this.s.add.particles(0, 0, 'px', { emitting: false, speed: { min: 4, max: 26 }, lifespan: { min: 200, max: 460 }, scale: { start: 1, end: 0 }, alpha: { start: 0.9, end: 0 }, blendMode: 'ADD' }).setDepth(34);
   }
   glitter(x, y, tint, n = 2) { this.em.setParticleTint(tint); this.em.emitParticleAt(x, y, n); }
@@ -37,7 +38,8 @@ class Wizard {
     const s = this.s, D = WIZARD.dazzle, deg = Phaser.Math.RadToDeg(a), now = s.time.now, cx = x + Math.cos(a) * 55, cy = y + Math.sin(a) * 55;
     this.conf = this.conf || s.add.particles(0, 0, 'shred', { emitting: false, speed: { min: 90, max: 260 }, angle: { min: -24, max: 24 }, gravityY: 190, rotate: { start: 0, end: 720 }, lifespan: { min: 700, max: 1500 }, scale: { min: 0.5, max: 1.1 }, alpha: { start: 1, end: 0, ease: 'Quad.in' }, maxAliveParticles: 160 }).setDepth(36);
     this.conf.setRotation(a).setPosition(x, y); for (const c of [0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff]) { this.conf.setParticleTint(c); this.conf.explode(8, 0, 0); }
-    for (let i = 0; i < 6; i++) { const b = a + (i - 2.5) * 0.17, L = 60 + Math.random() * 45, r = s.add.image(x, y, 'streamer').setOrigin(0, 0.5).setRotation(b).setScale(0.1, 1).setTint([0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff, 0xff9a40][i]).setDepth(35.8); s.tweens.add({ targets: r, scaleX: L / 60, duration: 240, ease: 'Cubic.out' }); s.tweens.add({ targets: r, y: y + 34, x: x + Math.cos(b) * 18, rotation: b + (Math.cos(a) < 0 ? -0.5 : 0.5), alpha: 0, delay: 380, duration: 750, ease: 'Quad.in', onComplete: () => r.destroy() }); }
+    for (let i = 0; i < 6; i++) { const b = a + (i - 2.5) * 0.17, L = 60 + Math.random() * 45, r = s.add.image(x, y, 'streamer').setOrigin(0, 0.5).setRotation(b).setScale(0.1, 1).setTint([0xff4a6a, 0xffd23a, 0x4ae08a, 0x4ab8ff, 0xd06aff, 0xff9a40][i]).setDepth(35.8); s.tweens.add({ targets: r, scaleX: L / 60, duration: 130, ease: 'Back.out' }); const f = { t: 0 }, x1 = x + Math.cos(b) * L / 2, y1 = y + Math.sin(b) * L / 2, turn = Math.cos(a) < 0 ? -1 : 1, seed = i * 1.7;
+      s.tweens.add({ targets: f, t: 1, delay: 560 + i * 35, duration: 2300 + i * 140, onStart: () => r.setOrigin(0.5, 0.5).setPosition(x1, y1), onUpdate: () => { const t = f.t, w = Math.sin(t * 15 + seed); r.setFrame(Math.floor(t * 30 + i) % 8).setPosition(x1 + w * 9 * Math.min(1, t * 4), y1 + t * t * 20 + t * 78 - Math.abs(w) * 4).setRotation(b * (1 - t) + Math.cos(t * 15 + seed) * 0.32 * Math.min(1, t * 5) * turn).setAlpha(Math.min(1, (1 - t) * 3.5)); r.scaleY = 0.55 + Math.abs(Math.cos(t * 11 + seed)) * 0.5; }, onComplete: () => r.destroy() }); }
     s.flare(x, y, 0xfff0c0, 1);
     for (const e of s.enemyGroup.getChildren()) if (e.alive && !e.disguised && Math.hypot(e.x - cx, e.body.center.y - cy) < D.r) { e.dazzled = now + D.ms; e.seeCheck = 0; if (e.state === 'windup') e.state = 'idle'; e.nextAttack = Math.max(e.nextAttack || 0, now + D.ms + 200); }
   }
@@ -119,7 +121,7 @@ class Wizard {
   carnival(ptr) {
     const s = this.s, p = this.p, now = s.time.now, K = WIZARD.whirl; if (p.dead || p.frozen || now < this.whirlAt) return false;
     const w = s.cameras.main.getWorldPoint(ptr.x, ptr.y), v = s.cameras.main.worldView; this.wait = null; this.whirlAt = now + K.refill * 1000; p.action(15, 420, w.x); Sound.sfx.carnival(s.panOf(w.x)); s.cameras.main.shake(260, 0.002);
-    this.whirl = { x: w.x, y: w.y, x0: w.x, r: K.r, born: now, until: now + K.ms, next: 0, light: s.lights.addLight(w.x, w.y, 40, 0xff6ab0, 2), cloud: s.add.image(w.x, w.y, 'brawl', 0).setScale(0).setDepth(34.5), bits: Array.from({ length: K.things + K.oofs }, (_, i) => { const oof = i >= K.things, b = s.add.image(w.x, w.y, oof ? 'oof' : 'carny', 0).setScale(0).setDepth(oof ? 34.7 : 34.3); b.oof = oof; b.born = now + 150 + i * 90; b.ms = 0; return b; }) };
+    this.whirl = { x: w.x, y: w.y, x0: w.x, r: K.r, born: now, until: now + K.ms, next: 0, light: s.lights.addLight(w.x, w.y, 40, 0xff6ab0, 2), cloud: s.add.image(w.x, w.y, 'brawl', 0).setScale(0).setDepth(34.5), bits: Array.from({ length: K.things + K.oofs }, (_, i) => { const oof = i >= K.things, b = s.add.image(w.x, w.y, oof ? 'oof' : 'carny', 0).setScale(0).setDepth(oof || i % 2 ? 34.7 : 34.3); b.oof = oof; b.orbit = !oof && i % 2 === 1; b.a = i / K.things * Math.PI * 2; b.born = now + 150 + i * 90; b.ms = 0; return b; }) };
     s.torches.filter(t => !t.lit && v.contains(t.x, t.y)).forEach((t, i) => s.time.delayedCall(200 + i * 130, () => s.lightTorch(t))); return true;
   }
   spin(time) {
@@ -127,8 +129,11 @@ class Wizard {
     const hue = [0xff5a7a, 0xffc83a, 0x5ae08a, 0x5ab8ff, 0xd07aff][Math.floor(time / 130) % 5]; W.light.setPosition(W.x, W.y).setColor(hue); W.light.radius = 190 * up; W.light.intensity = 1.9;
     // flat as a cartoon: the cloud flicks between four drawings and jitters; things shove out from behind its edge, hang there a moment, and get yanked back in
     const beat = Math.floor(time / 95); if (beat !== W.beat) { W.beat = beat; W.cloud.setFrame(beat % 4).setRotation((Math.random() - 0.5) * 0.14); W.jx = (Math.random() - 0.5) * 4; W.jy = (Math.random() - 0.5) * 4; W.puff = 1 + (Math.random() - 0.5) * 0.09; }
+    // it stands in the same light as everybody else, a bit brighter for being magic
+    const lit = Phaser.Display.Color.IntegerToColor(s.lightTint ? s.lightTint(W.x, W.y) : 0xffffff), soft = v => Math.round(v + (255 - v) * 0.12); W.cloud.setTint(Phaser.Display.Color.GetColor(soft(lit.red), soft(lit.green), soft(lit.blue)));
     W.cloud.setPosition(W.x + W.jx, W.y + W.jy).setScale(Phaser.Math.Easing.Back.Out(up) * W.puff);
     for (const b of W.bits) {
+      if (b.orbit) { b.ms = 1; const a = b.a + t * 5.2, R = 30 + Math.sin(t * 2.3 + b.a * 3) * 9; if (!b.set) { b.set = true; b.setFrame(Math.round(b.a * 3) % 7); } b.setPosition(W.x + Math.cos(a) * R * 1.05 * up, W.y + Math.sin(a) * R * 0.72 * up).setScale(up * (1 + Math.sin(a) * 0.22)).setRotation(t * 4 + b.a); continue; }
       if (time > b.born + b.ms) { b.born = Math.max(time, b.born) + (b.ms ? Math.random() * 160 : 0); b.ms = b.oof ? 260 + Math.random() * 160 : 480 + Math.random() * 380; b.a = Math.random() * Math.PI * 2; b.tilt = (Math.random() - 0.5) * 0.9; b.far = b.oof ? 52 + Math.random() * 12 : 48 + Math.random() * 9; b.setFrame(Phaser.Math.Between(0, b.oof ? 3 : 6)); }
       const q = Phaser.Math.Clamp((time - b.born) / b.ms, 0, 1), out = q < 0.25 ? Phaser.Math.Easing.Back.Out(q / 0.25) : q > 0.8 ? (1 - q) / 0.2 : 1, R = (22 + (b.far - 22) * out) * up;
       b.setPosition(W.x + Math.cos(b.a) * R, W.y + Math.sin(b.a) * R * 0.93).setScale(Math.max(0, out) * up * (b.oof ? 0.9 : 1.15)).setRotation(b.tilt + (beat % 2 ? 0.1 : -0.1));
@@ -150,15 +155,17 @@ class Wizard {
   // runs whoever is on the field: a fair doesn't pack up because he sat down
   update(time, dt) {
     if (this.wait) { this.glitter(this.wait.x + Phaser.Math.Between(-7, 7), this.wait.y + Phaser.Math.Between(-9, 9), 0xc8b0ff, 1); this.glitter(this.p.x + Phaser.Math.Between(-7, 7), this.p.y + Phaser.Math.Between(-8, 8), 0xc8b0ff, 1); if (time > this.wait.at) this.land(); }
-    if (this.whirl) this.spin(time);
+    if (this.whirl) this.spin(time); this.hand.update(time, dt, this.p.wizard && !this.p.dead);
     this.iced = this.iced.filter(q => { if (!q.e.active || !q.e.alive || time > q.until) { if (q.top) { this.s.shockring(q.im.x, q.im.y - 8, 0xbfefff, 0.5); this.glitter(q.im.x, q.im.y - 8, 0xbfefff, 9); } q.im.destroy(); return false; } q.im.setPosition(q.e.x, q.top ? q.e.body.bottom + 1 : q.e.body.top + 4); return true; });
-    this.flies = this.flies.filter(b => { const t = (time - b.born) / 1000; b.x += (b.vx + Math.sin(t * 3.1) * 22) * dt; b.y += (-15 + Math.sin(t * 5.3) * 30) * dt; b.setFrame(Math.floor(time / 90) % 2 ? 5 : 6).setRotation(Math.sin(t * 3) * 0.3).setAlpha(Math.min(1, (5 - t) * 1.5)); b.light.setPosition(b.x, b.y); b.light.intensity = Math.max(0, Math.min(1, 5 - t)); if (t < 5) return true; this.s.lights.removeLight(b.light); b.destroy(); return false; });
+    this.flies = this.flies.filter(b => { const t = (time - b.born) / 1000; const life = WIZARD.flutter.life; let e = b.foe; if (!e || !e.alive) { const d = q => Math.hypot(q.x - this.p.x, q.y - this.p.y); e = b.foe = this.s.enemyGroup.getChildren().filter(q => q.alive).sort((m, n) => d(n) - d(m))[0]; }
+      // in no hurry at all, and by no means in a straight line, it makes for whoever is furthest away
+      const a = e ? Math.atan2(e.y - 14 - b.y, e.x - b.x) : 0, k = Math.min(1, t / 1.2), v = WIZARD.flutter.speed, at = e && Math.hypot(e.x - b.x, e.y - 14 - b.y) < 20; b.x += ((e ? (at ? 0 : Math.cos(a) * v * k) : 0) + b.vx * (1 - k) + Math.sin(t * 3.1) * 22) * dt; b.y += ((e ? (at ? 0 : Math.sin(a) * v * k) : -8) - 15 * (1 - k) + Math.sin(t * 5.3) * 30) * dt; b.setFrame(Math.floor(time / 90) % 2 ? 5 : 6).setRotation(Math.sin(t * 3) * 0.3).setAlpha(Math.min(1, (life - t) * 1.5)); b.light.setPosition(b.x, b.y); b.light.intensity = Math.max(0, Math.min(1, life - t)); if (t < life) return true; this.s.lights.removeLight(b.light); b.destroy(); return false; });
   }
 }
 
 const WIZARD_TIP = 'CLICK for wild magic. It usually works. RIGHT CLICK to teleport, mostly. BOTH BUTTONS at once brings the whole fair.';
 const WIZARD_SIGNS = {
-  'No need to m': 'Keep your distance! He has no knives and no bat, just bolts and a low pain threshold.',
+  'No need to m': 'Keep your distance! No knives, no bat, just bolts and a low pain threshold. But his spare hand fetches things and lights torches. If it points, go and look.',
   'LEFT CLICK h': 'LEFT CLICK for wild magic. Bolts, fire, ice, pie: even he never knows. It flies further than a firebolt, and it lights torches too.',
   'RIGHT CLICK ': 'RIGHT CLICK teleports to the cursor. If he gets stuck in a wall he can still cast; keep clicking to wriggle out. BOTH BUTTONS calls a whirlwind.',
   'Hobgoblins c': 'Hobgoblins carry big shields that stop most bolts. Ice and pie go right round them.',

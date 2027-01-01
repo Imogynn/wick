@@ -51,6 +51,19 @@ class Player extends Phaser.Physics.Arcade.Sprite {
   // remember the last solid footing for pit respawns
   footing(time, ground) { if (ground && this.supported() && time - (this.safeT || 0) > 250) { this.lastSafe = { x: this.x, y: this.y }; this.safeT = time; } }
 
+  // the game meets you halfway: bump a corner with your head and you slide round it; fall a few pixels short of a ledge and you still make it
+  assist() {
+    const b = this.body, g = this.scene.groundLayer, at = (x, y) => !!g.getTileAtWorldXY(x, y)?.collides;
+    if (b.blocked.up && this.prevVy < -40) {
+      const l = at(b.left + 0.5, b.top - 3), r = at(b.right - 0.5, b.top - 3); if (l === r) return;
+      for (let d = 1; d <= TUNE.corner; d++) { const q = l ? d : -d; if (!at(b.left + 0.5 + q, b.top - 3) && !at(b.right - 0.5 + q, b.top - 3) && !at((l ? b.right : b.left) + q, b.center.y)) { this.x += q; b.setVelocityY(this.prevVy); return; } }
+    } else if (!b.blocked.down && (b.blocked.left || b.blocked.right) && b.velocity.y > -70) {
+      const d = b.blocked.right ? 1 : -1, k = this.keys, push = d > 0 ? k.D.isDown || k.RIGHT.isDown : k.A.isDown || k.LEFT.isDown, x = (d > 0 ? b.right : b.left) + d * 3, top = Math.floor((b.bottom - 1) / 16) * 16;
+      if (push && at(x, b.bottom - 1) && b.bottom - top <= TUNE.lip && !at(x, top - 4) && !at(x, top - 13)) { this.y -= b.bottom - top + 1; this.x += d * 2; b.setVelocity(d * 60, 0); }
+    }
+  }
+  float(held) { const v = this.body.velocity.y; this.body.setGravityY(held && Math.abs(v) < TUNE.hangV && !this.onGround ? -TUNE.hang : v > 0 ? TUNE.fallGravityExtra : 0); if (v >= 0) this.sprung = false; }
+
   get onGround() { return this.body.blocked.down || this.body.touching.down; }
 
   action(frame, ms, faceX) {
@@ -92,8 +105,8 @@ class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (this.wizard && this.wiz.stuck) { this.wiz.wiggle(time); this.anim(time); return; }
 
-    const ground = this.onGround;
-    if (ground) { this.coyote = TUNE.coyote; this.jumps = 0; } else this.coyote -= dt;
+    this.assist(); const ground = this.onGround;
+    if (ground) { this.sprung = false; this.coyote = TUNE.coyote; this.jumps = 0; } else this.coyote -= dt;
 
     this.landing(ground);
 
@@ -126,8 +139,8 @@ class Player extends Phaser.Physics.Arcade.Sprite {
         Sound.sfx.dbl(); this.scene.ring(this.x, b.bottom); this.scene.bootSpark(this.x, b.bottom, 9); this.ghostUntil = time + 260;
       }
     }
-    if (!jumpHeld && b.velocity.y < -TUNE.jumpCutV) b.setVelocityY(-TUNE.jumpCutV);   // variable jump height
-    b.setGravityY(b.velocity.y > 0 ? TUNE.fallGravityExtra : 0);
+    if (!jumpHeld && !this.sprung && b.velocity.y < -TUNE.jumpCutV) b.setVelocityY(-TUNE.jumpCutV);   // variable jump height
+    this.float(jumpHeld);
 
     // magic boots: the odd spark while running, a little burst on double jumps & landings
     if (ground && Math.abs(b.velocity.x) > 80 && Math.random() < 0.035) this.scene.bootSpark(this.x - this.facing * 2, b.bottom, 2);

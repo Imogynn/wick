@@ -17,6 +17,6 @@ fontReady.finally(() => {
     callbacks: { postBoot: game => Gfx.install(game) },
     audio: { noAudio: true },
     fps: { forceSetTimeOut: /[?&]headless/.test(location.search) },   // automated tests: headless Chrome doesn't tick rAF
-    scene: [BootScene, TitleScene, GameScene, HudScene, EndScene],
+    scene: [BootScene, TitleScene, GameScene, HudScene, EndScene, EasterEndScene],
   });
 });

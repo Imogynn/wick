@@ -12,7 +12,7 @@ class BootScene extends Phaser.Scene {
 
   create() {
     CharArt.build(this); PropArt.build(this); PropArt.buildStar(this); WorldArt.buildShared(this);
-    SophieArt.build(this); SophieArt.buildBig(this); WizardArt.build(this); WizardArt.buildBig(this); GiftArt.build(this);
+    SophieArt.build(this); SophieArt.buildBig(this); WizardArt.build(this); WizardArt.buildBig(this); GiftArt.build(this); EasterArt.build(this);
     CharArt.buildBig(this); PropArt.buildBig(this);
     this.makeAnims();
     this.scene.start('Title');

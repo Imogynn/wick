@@ -107,6 +107,23 @@ window.Sound = (() => {
       if (kind === 'pie') { tone({ type: 'sine', f: 300, f2: 760, d: 0.24, v: 0.2, pan }); } if (kind === 'spritz') noise({ type: 'highpass', f: 2600, f2: 1500, d: 0.22, v: 0.2, pan });
       if (kind === 'cloud') { noise({ type: 'lowpass', f: 900, f2: 200, d: 0.35, v: 0.3, pan }); tone({ type: 'sawtooth', f: 190, f2: 92, a: 0.03, d: 0.4, v: 0.09, pan }); } if (kind === 'butterfly') [0, 0.08, 0.16, 0.26].forEach((t, i) => tone({ type: 'sine', f: [1320, 1760, 1560, 2100][i], t, d: 0.1, v: 0.07, pan }));
     },
+    snap(pan) { noise({ type: 'bandpass', f: 2200, q: 2, d: 0.03, v: 0.4, pan }); },
+    gasp(pan) { [[620, 980, 0], [980, 1400, 0.1]].forEach(([f, f2, t]) => tone({ type: 'triangle', f, f2, t, d: 0.08, v: 0.09, pan })); },
+    rustle(pan) { [0, 0.06, 0.13].forEach(t => noise({ type: 'highpass', f: 2600 + Math.random() * 1800, t, d: 0.07, v: 0.16, pan })); },
+    peep(pan, v = 1) { [0, 0.09].forEach(t => tone({ type: 'sine', f: 1900, f2: 2500, t, d: 0.05, v: 0.035 * v, pan })); },
+    cheep(pan) { [0, 0.08, 0.16].forEach((t, i) => tone({ type: 'triangle', f: 1300 + i * 220, f2: 1900 - i * 120, t, d: 0.06, v: 0.12, pan })); },
+    boing(pan) { tone({ type: 'sine', f: 150, f2: 560, a: 0.01, d: 0.22, v: 0.34, pan }); tone({ type: 'triangle', f: 300, f2: 1120, a: 0.01, d: 0.2, v: 0.1, pan }); },
+    carrot(pan) { noise({ type: 'lowpass', f: 900, d: 0.1, v: 0.3, pan }); tone({ type: 'triangle', f: 240, f2: 720, d: 0.08, v: 0.14, pan }); },
+    eggcrack(pan) { [0, 0.03, 0.05].forEach(t => noise({ type: 'bandpass', f: 2400 + Math.random() * 1800, q: 3, t, d: 0.04, v: 0.4, pan })); },
+    shellcrack(pan) { [0, 0.07, 0.12, 0.2, 0.26].forEach(t => noise({ type: 'bandpass', f: 900 + Math.random() * 1800, q: 2, t, d: 0.07, v: 0.6, pan })); tone({ type: 'sine', f: 120, f2: 40, d: 0.5, v: 0.4, pan }); },
+    swish(pan) { noise({ f: 900, f2: 2600, q: 1.6, d: 0.16, v: 0.13, pan }); },
+    razz(pan) { for (let i = 0; i < 9; i++) tone({ type: 'sawtooth', f: 118 - i * 4, t: i * 0.045, d: 0.03, v: 0.15, pan }); },
+    slurp(pan) { for (let i = 0; i < 12; i++) noise({ type: 'bandpass', f: 500 + i * 110 + Math.random() * 300, q: 6, t: i * 0.055, d: 0.04, v: 0.34, pan }); },
+    burp(pan) { for (let i = 0; i < 9; i++) tone({ type: 'sawtooth', f: 92 + Math.sin(i) * 14, t: i * 0.04, d: 0.05, v: 0.16, pan }); tone({ type: 'sine', f: 300, f2: 760, t: 0.34, d: 0.22, v: 0.12, pan }); },
+    bubblepop(pan) { tone({ type: 'sine', f: 900, f2: 260, d: 0.07, v: 0.24, pan }); noise({ type: 'highpass', f: 3000, d: 0.05, v: 0.14, pan }); },
+    thud(pan) { tone({ type: 'sine', f: 120, f2: 34, d: 0.34, v: 0.75, pan }); noise({ type: 'lowpass', f: 700, f2: 120, d: 0.3, v: 0.5, pan }); },
+    zap(pan) { tone({ type: 'sawtooth', f: 760, f2: 190, d: 0.55, v: 0.12, pan }); tone({ type: 'sawtooth', f: 768, f2: 200, d: 0.55, v: 0.1, pan }); noise({ type: 'highpass', f: 3200, d: 0.5, v: 0.1, pan }); },
+    blab(pan) { for (let i = 0; i < 7; i++) tone({ type: 'square', f: 130 + Math.random() * 90, f2: 110 + Math.random() * 120, t: i * 0.085, d: 0.055, v: 0.07, pan }); },
     pop(pan) { noise({ type: 'lowpass', f: 1400, f2: 120, d: 0.35, v: 0.5, pan }); tone({ type: 'sine', f: 150, f2: 45, d: 0.25, v: 0.3, pan }); for (let i = 0; i < 12; i++) noise({ type: 'highpass', f: 3000 + Math.random() * 4000, t: 0.25 + Math.random() * 0.8, d: 0.03, v: 0.07, pan }); },
     confetti(pan) { noise({ type: 'lowpass', f: 1800, f2: 300, d: 0.1, v: 0.4, pan }); [0, 0.03, 0.07, 0.12, 0.17].forEach(t => noise({ type: 'highpass', f: 3500 + Math.random() * 2500, t: 0.05 + t, d: 0.05, v: 0.1, pan })); tone({ type: 'sawtooth', f: 440, f2: 620, t: 0.08, a: 0.02, d: 0.28, v: 0.07, pan }); tone({ type: 'sawtooth', f: 447, f2: 628, t: 0.08, a: 0.02, d: 0.28, v: 0.05, pan }); },
     // "ow", from a small old man
@@ -212,7 +229,12 @@ window.Sound = (() => {
     rest: box(152, 4, 1, rest + rest + 'E5 1 F5 1 D5 1 E5 1 F5 1 G5 1 A5 1 E5 1 D5 1 C5 1 A4 1 B4 1 C5 1 D5 2 C5 1 D5 1 E5 2 F5 1 E5 1 E5 1 D5 1 C5 1 B4 1 A4 2 C5 .5 B4 .5 A4 1 D5 2 C5 1 D5 1 E5 1 F5 1 G5 1 A5 1 E5 1 D5 1 C5 1 B4 1 A4 3', 'AAFE AAFE DCAG CEAG CEA', true),
     silent: box(96, 3, 0, 'G4 1.5 A4 .5 G4 1 E4 3 G4 1.5 A4 .5 G4 1 E4 3 D5 2 D5 1 B4 3 C5 2 C5 1 G4 3 A4 2 A4 1 C5 1.5 B4 .5 A4 1 G4 1.5 A4 .5 G4 1 E4 3 A4 2 A4 1 C5 1.5 B4 .5 A4 1 G4 1.5 A4 .5 G4 1 E4 3 D5 2 D5 1 F5 1.5 D5 .5 B4 1 C5 3 E5 3 C5 1.5 G4 .5 E4 1 G4 1.5 F4 .5 D4 1 C4 3 C4 3', 'CCCC GGCC FFCC FFCC GGCC CGCC', false),
   };
-  const SONGS = { ...CAROLS, frenzy: jingle(212), title: carol(100, false), carol: carol(132, true), chase: carol(158, true), jingle: jingle(150) };
+  // "Spring" (Vivaldi, 1725) for the daylight, "In the Hall of the Mountain King" (Grieg, 1875) for whoever is at the end of it
+  const sp = 'E5 .5 E5 .5 E5 .5 D5 .25 C5 .25 G5 1.5 G5 .25 F5 .25 ', sq = 'E5 .5 F5 .25 G5 .25 F5 .5 E5 .5 D5 .5 B4 .5 G4 .5 C5 .5 ', sr = 'E5 .5 F5 .25 G5 .25 F5 .5 G5 .5 A5 .5 G5 1 C5 .5 ';
+  const spring = box(104, 4, 0.5, 'C5 .5 ' + sp + sp + sq + sp + sp + sq + sr + sr + 'A5 .5 G5 .5 F5 .5 E5 .25 D5 .25 C5 .5 D5 .5 C5 1 ' + 'G4 .5 C5 .5 D5 .5 E5 .5 C5 .5 F5 .5 E5 .5 D5 .5 ' .repeat(2) + 'E5 .5 D5 .25 C5 .25 D5 .5 E5 .5 C5 1.5', 'CCGCCGCCCCGC', true);
+  const mk = 'A4 .5 B4 .5 C5 .5 D5 .5 E5 .5 C5 .5 E5 1 D#5 .5 B4 .5 D#5 1 D5 .5 A#4 .5 D5 1 A4 .5 B4 .5 C5 .5 D5 .5 E5 .5 C5 .5 E5 .5 A5 .5 G5 .5 E5 .5 C5 .5 E5 .5 G5 2 ', ml = 'E5 .5 F#5 .5 G5 .5 A5 .5 B5 .5 G5 .5 B5 1 A#5 .5 F#5 .5 A#5 1 A5 .5 F5 .5 A5 1 E5 .5 F#5 .5 G5 .5 A5 .5 B5 .5 G5 .5 B5 .5 E6 .5 D6 .5 B5 .5 G5 .5 B5 .5 D6 2 ';
+  const mountain = box(172, 4, 0, mk + mk + ml + ml, 'AEAC AEAC EEEG EEEG', true);
+  const SONGS = { ...CAROLS, spring, mountain, frenzy: jingle(212), title: carol(100, false), carol: carol(132, true), chase: carol(158, true), jingle: jingle(150) };
 
   const INST = {
     bell: (n, at, dur, v) => bell(freq(n), at, 1.1, v, musicBus),

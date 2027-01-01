@@ -69,8 +69,8 @@ class Sophie {
       else if (p.coyote > 0) this.jump(time);
       else if (this.dashes > 0 && (space || up)) return this.dash(time, dir || p.facing);          // in the air, the jump button is the dash
     }
-    if (!held && b.velocity.y < -TUNE.jumpCutV) b.setVelocityY(-TUNE.jumpCutV);
-    b.setGravityY(b.velocity.y > 0 ? TUNE.fallGravityExtra : 0);
+    if (!held && !p.sprung && b.velocity.y < -TUNE.jumpCutV) b.setVelocityY(-TUNE.jumpCutV);
+    p.float(held);
 
     // a wall in the way is just more floor
     if (dir && b.velocity.y < 170 && !down && this.wall(dir, b.bottom - 3) && this.wall(dir, b.center.y)) {
@@ -304,7 +304,7 @@ class Sophie {
     for (const q of s.enemyShots.getChildren().slice()) if (!q.deflected && Math.hypot(q.x - B.x, q.y - B.y) < 10) { Sound.sfx.block(s.panOf(q.x)); s.breakShot(q); }
     // bulbs and hungry plants stop it dead; it has to get clear of one before it can hit it again
     if (!this.clear) this.clear = Math.hypot(B.x - this.start.x, B.y - this.start.y) > 24;
-    if (this.clear && (s.traps.hit(B) || (this.meant() && s.simon.hit(B)))) { this.arrive(); return true; }
+    if (this.clear && (s.traps.hit(B) || (s.kit && s.kit.hit(B)) || (this.meant() && s.simon.hit(B)))) { this.arrive(); return true; }
     return false;
   }
 

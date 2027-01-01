@@ -33,6 +33,11 @@ class HudScene extends Phaser.Scene {
     this.caneIcon = this.add.image(W - 98, 41, 'cane').setScale(2.5);
     this.caneText = this.add.text(W - 78, 41, '0', { ...TXT, fontStyle: '900', fontSize: '24px', color: '#fff4dc' }).setOrigin(0, 0.5);
 
+    // at Easter that corner counts eggs, and the egg itself knows when you're close to one
+    this.warmEgg = this.add.image(W - 98, 41, 'egg1').setScale(2.2).setVisible(false); this.warmText = this.add.text(W - 134, 41, '', { ...TXT, fontStyle: '900', fontSize: '13px', color: '#9ad8ff', stroke: '#14203a', strokeThickness: 4 }).setOrigin(1, 0.5).setVisible(false);
+    // whoever is in charge down there
+    this.bossBar = this.add.graphics().setVisible(false); this.bossName = this.add.text(W / 2, H - 54, '', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '17px', color: '#ffe8b0', stroke: '#1a0a24', strokeThickness: 5, padding: { x: 8, y: 6 } }).setOrigin(0.5).setVisible(false);
+
     // level title banner
     this.banner = this.add.text(W / 2, H / 2 - 70, '', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '38px', color: '#d8ccb4', padding: { x: 14, y: 10 }, shadow: { color: '#000000', blur: 14, fill: true } }).setOrigin(0.5).setAlpha(0);
 
@@ -77,7 +82,7 @@ class HudScene extends Phaser.Scene {
 
     this.registry.events.on('changedata', this.onData, this);
     this.events.once('shutdown', () => this.registry.events.off('changedata', this.onData, this));
-    ['hp', 'fog', 'joy', 'hero', 'canes', 'sign'].forEach(k => this.onData(null, k, this.registry.get(k)));
+    ['hp', 'fog', 'joy', 'hero', 'canes', 'chapter', 'basket', 'warm', 'boss', 'sign'].forEach(k => this.onData(null, k, this.registry.get(k)));
     if (this.registry.get('levelTitle')) this.onData(null, 'levelTitle', this.registry.get('levelTitle'));
   }
 
@@ -94,7 +99,12 @@ class HudScene extends Phaser.Scene {
     }
     if (key === 'fog' || key === 'kicks' || key === 'joy') this.drawFog();
     if (key === 'hero' || key === 'whirl' || key === 'blink') this.drawFog();
-    if (key === 'canes') { this.caneText.setText(String(value || 0)); if (value) this.tweens.add({ targets: this.caneIcon, scale: { from: 3.4, to: 2.5 }, duration: 260, ease: 'Back.out' }); }
+    if (key === 'chapter') { const e = value === 'easter'; this.caneIcon.setVisible(!e); this.warmEgg.setVisible(e); this.warmText.setVisible(e); this.caneText.setFontSize(e ? 17 : 24).setText(String(this.registry.get('canes') || 0)); if (e) this.onData(null, 'basket', this.registry.get('basket')); }
+    if (key === 'basket' && value) { this.caneText.setText(`${value.got}/${value.of}`); this.tweens.killTweensOf(this.warmEgg); this.tweens.add({ targets: this.warmEgg, scale: { from: 3, to: 2.2 }, duration: 260, ease: 'Back.out' }); }
+    if (key === 'warm') { const w = value ?? -1; this.warm = w; this.warmEgg.setTexture(w < 0 ? 'egg3' : w < 3 ? 'egg1' : w < 7 ? 'egg2' : 'egg0'); this.warmText.setText(w <= 0 ? '' : w < 3 ? 'cold' : w < 6 ? 'warmer' : w < 9 ? 'warm!' : 'HOT!').setColor(w < 3 ? '#9ad8ff' : w < 6 ? '#ffe08a' : w < 9 ? '#ffae5a' : '#ff6a6a'); }
+    if (key === 'boss') { const on = !!value, g = this.bossBar.clear().setVisible(on), w = 420, x = this.W / 2 - w / 2, y = this.H - 36; this.bossName.setVisible(on); if (on) { this.bossName.setText(value.name); g.fillStyle(0x140820, 0.85).fillRoundedRect(x - 4, y - 4, w + 8, 18, 9); if (value.q > 0.02) g.fillStyle(value.shield ? 0x7cc8e8 : 0xe0487a, 1).fillRoundedRect(x, y, w * value.q, 10, 5); [1 / 3, 2 / 3].forEach(k => g.fillStyle(0x140820, 1).fillRect(x + w * k - 1.5, y - 1, 3, 12)); } }
+    if (key === 'list') this.showList(!!value);
+    if (key === 'canes' && this.registry.get('chapter') !== 'easter') { this.caneText.setText(String(value || 0)); if (value) this.tweens.add({ targets: this.caneIcon, scale: { from: 3.4, to: 2.5 }, duration: 260, ease: 'Back.out' }); }
     if (key === 'sign') {
       const on = !!value;
       this.signBox.setVisible(on); this.signText.setVisible(on).setText(value || '');
@@ -128,6 +138,14 @@ class HudScene extends Phaser.Scene {
     const over = v.tally != null; q.shade.setVisible(over); q.tally.setVisible(over); q.say.setVisible(over); q.clock.setVisible(!over).setText(String(v.left)).setColor(v.left <= 5 ? '#ff7a6a' : '#ffe08a'); q.count.setVisible(!over).setText(v.count + ' unwrapped');
     if (v.text) { q.big.setVisible(true).setText(v.text).setAlpha(1).setScale(1.5).setFontSize(v.text.length > 2 ? 84 : 130); this.tweens.killTweensOf(q.big); this.tweens.add({ targets: q.big, scale: 1, duration: 200, ease: 'Back.out' }); this.tweens.add({ targets: q.big, alpha: 0, delay: 480, duration: 240 }); } else if (v.text === '' || over) q.big.setVisible(false);
     if (over) { const c = { n: 0 }; q.tally.setText('0'); q.say.setText('').setAlpha(1); let last = 0; this.tweens.add({ targets: c, n: v.tally, duration: 1500, ease: 'Cubic.out', onUpdate: () => { q.tally.setText(String(Math.round(c.n))); if (this.time.now > last + 55) { last = this.time.now; Sound.sfx.tick(); } }, onComplete: () => { q.tally.setText(String(v.tally)); q.say.setText('presents unwrapped, out of ' + v.of + '\n' + v.say); Sound.sfx.solve(); this.tweens.add({ targets: q.tally, scale: { from: 1.25, to: 1 }, duration: 300, ease: 'Back.out' }); } }); }
+  }
+
+  // what he dropped on the way out
+  showList(on) {
+    if (this.list) { const l = this.list; this.list = null; this.tweens.add({ targets: l, y: this.H + 320, angle: 14, duration: 500, ease: 'Back.in', onComplete: () => l.destroy() }); } if (!on) return;
+    const k = 'the-list', add = (y, str, o = {}) => this.add.text(o.x ?? -128, y, str, { ...TXT, fontFamily: FONT, fontStyle: '800', fontSize: '17px', color: '#3a2a20', ...o }).setOrigin(o.ox ?? 0, 0.5); Paint.image(this, k, 330, 390, c => { c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 18; Paint.rr(c, 12, 10, 306, 366, 5, '#fbf1d8'); c.shadowBlur = 0; for (let y = 92; y < 360; y += 27) Paint.line(c, [[26, y], [304, y]], 0.6, 'rgba(90,120,170,.3)'); Paint.blob(c, 268, 344, 23, 23, '#a02838'); Paint.blob(c, 268, 344, 17, 17, '#c03a4c'); }, { ox: 0, oy: 0, hd: 2 });
+    const cross = (y, w) => this.add.rectangle(-106 + w / 2, y, w, 3, 0xa02838).setAngle(-2), l = this.list = this.add.container(this.W / 2, this.H + 300).setDepth(97).setAngle(-5); l.add([this.add.image(0, 0, k), add(-146, 'HOLIDAYS TO ACQUIRE', { x: 0, ox: 0.5, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '20px', color: '#7a1a2a' }), add(-104, '1.  Christmas'), cross(-103, 92), add(-77, '2.  Easter'), cross(-76, 66), add(-50, '3.  (soda stain)', { color: '#a88a6a' }), add(-23, '4.  (bigger soda stain)', { color: '#a88a6a' }), add(22, 'THE OTHER LIST', { x: 0, ox: 0.5, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '17px', color: '#7a1a2a' }), add(58, 'the small one in the hood'), add(85, 'the tall one. DO NOT TOUCH THE BALL', { fontSize: '14px' }), add(112, 'the one with the hat (get name)'), add(150, '- Mr. Big', { fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '18px' }), this.add.text(103, 149, 'B', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '24px', color: '#ffe0d0' }).setOrigin(0.5)]);
+    this.tweens.add({ targets: l, y: this.H / 2, duration: 620, ease: 'Back.out' });
   }
 
   cheer(text) {
@@ -195,10 +213,9 @@ class HudScene extends Phaser.Scene {
   newRun() {
     if (!this.paused) return;
     const g = this.scene.get('Game');
-    this.registry.set('canes', 0); this.registry.set('deaths', 0); this.registry.set('collected', {}); this.registry.set('eggs', {}); this.registry.set('ledges', {}); this.registry.set('tune', null);
-    this.registry.set('startTime', Date.now()); this.registry.set('levelTitle', '');
+    const first = chapterStart(g.levelIndex); freshRun(this.registry, first);
     this.setPauseUi(false);
-    g.scene.restart({ level: 0 });
+    g.scene.restart({ level: first });
   }
 
   toTitle() {
@@ -210,6 +227,7 @@ class HudScene extends Phaser.Scene {
 
   update() {
     const p = this.input.activePointer;
+    if (this.warm > 0) this.warmEgg.setAngle(Math.sin(this.time.now / (260 - this.warm * 20)) * this.warm * 1.8); else this.warmEgg.setAngle(0);
     this.cross.setPosition(p.x / RES, p.y / RES).setScale(p.isDown ? 0.84 : 1).setAngle(this.time.now * 0.02);
   }
 }

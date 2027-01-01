@@ -3,7 +3,7 @@
 const CURTAIN = { k: 4.6, x0: 10000, floor: 470 };
 
 class EndScene extends Phaser.Scene {
-  constructor() { super('End'); }
+  constructor(key = 'End') { super(key); }
 
   create() {
     uiCamera(this); Gfx.grade(this);
@@ -29,9 +29,9 @@ class EndScene extends Phaser.Scene {
     const secs = Math.round(((this.registry.get('endTime') || Date.now()) - (this.registry.get('startTime') || Date.now())) / 1000);
     const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const panel = this.add.graphics(); panel.fillStyle(0x080c20, 0.55).fillRoundedRect(132, 286, 260, 122, 18).lineStyle(1.2, 0xffffff, 0.12).strokeRoundedRect(132, 286, 260, 122, 18);
-    const col = this.registry.get('collected') || {}, won = LEVELS.map((l, i) => col[l.key + ':stuffy'] ? i : -1).filter(i => i >= 0);
+    const col = this.registry.get('collected') || {}, won = LEVELS.slice(0, XMAS).map((l, i) => col[l.key + ':stuffy'] ? i : -1).filter(i => i >= 0);
     won.forEach(i => this.add.image([590, 632, 768, 810, 852, 894][i], 474, 'stuffy' + i).setOrigin(0.5, 27 / 36).setScale(2.5));
-    [['Candy canes', this.registry.get('canes') || 0], ['Stuffies', `${won.length} / ${LEVELS.length}`], ['Songs', `${Secrets.owned(this.registry).length} / ${SONGBOOK.length}`], ['Knockouts', this.registry.get('deaths') || 0], ['Time', time]].forEach(([k, v], i) => {
+    [['Candy canes', this.registry.get('canes') || 0], ['Stuffies', `${won.length} / ${XMAS}`], ['Songs', `${Secrets.owned(this.registry).length} / ${SONGBOOK.length}`], ['Knockouts', this.registry.get('deaths') || 0], ['Time', time]].forEach(([k, v], i) => {
       this.add.text(156, 304 + i * 21.5, k, { ...TXT, fontSize: '17px', color: '#d4e2ff' }).setOrigin(0, 0.5); this.add.text(368, 304 + i * 21.5, String(v), { ...TXT, fontStyle: '900', fontSize: '21px', color: '#ffe08a' }).setOrigin(1, 0.5);
     });
     const again = this.add.text(262, 460, 'ENTER to play again     X to swap', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '22px', color: '#fff4dc', padding: { x: 14, y: 8 }, shadow: { color: '#0a1030', blur: 12, fill: true } }).setOrigin(0.5);
@@ -39,12 +39,21 @@ class EndScene extends Phaser.Scene {
 
     this.input.mouse.disableContextMenu();
     this.again = () => {
-      this.registry.set('canes', 0); this.registry.set('deaths', 0); this.registry.set('collected', {}); this.registry.set('eggs', {}); this.registry.set('ledges', {}); this.registry.set('tune', null); this.registry.set('startTime', Date.now()); this.registry.set('levelTitle', '');
+      freshRun(this.registry, 0);
       this.scene.start('Game', { level: 0 });
     };
-    this.againBox = again.getBounds();
+    this.againBox = again.getBounds(); this.post(842, 128);
     this.time.delayedCall(800, () => this.input.keyboard.once('keydown-ENTER', this.again));
     this.curtain();
+  }
+
+  // slides in a moment after the applause, and waits
+  post(x, y) {
+    this.gone = false;
+    const glow = this.add.image(x, y, 'glow').setScale(5).setTint(0xfff0c0).setBlendMode('ADD').setAlpha(0), card = this.card = this.add.image(x + 260, y - 60, 'postcard').setAngle(40).setScale(1.22), t = this.add.text(x, y + 82, 'E   You have post!', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '18px', color: '#ffe8b0', padding: { x: 10, y: 6 }, shadow: { color: '#0a1030', blur: 10, fill: true } }).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: card, x, y, angle: 7, delay: 1500, duration: 700, ease: 'Back.out', onComplete: () => { Sound.sfx.reveal(0.4); this.tweens.add({ targets: card, angle: 3, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); this.tweens.add({ targets: [glow, t], alpha: { from: 0, to: 1 }, duration: 400 }); this.tweens.add({ targets: glow, alpha: 0.25, scale: 6, delay: 400, duration: 800, yoyo: true, repeat: -1 }); } });
+    this.openPost = () => { if (this.gone) return; this.gone = true; Sound.init(); Sound.sfx.swish(0); freshRun(this.registry, XMAS); this.tweens.killTweensOf(card); card.setDepth(200); this.tweens.add({ targets: card, x: VIEW_W / 2, y: VIEW_H / 2, angle: 0, scale: 6.6, duration: 800, ease: 'Cubic.in', onComplete: () => this.scene.start('Game', { level: XMAS }) }); this.cameras.main.fadeOut(900, 255, 250, 235); };
+    this.input.keyboard.on('keydown-E', this.openPost); this.cardBox = new Phaser.Geom.Rectangle(x - 92, y - 66, 184, 168);
   }
 
   curtain() {
@@ -68,7 +77,7 @@ class EndScene extends Phaser.Scene {
     this.banter = new Banter(this); this.banter.text.setScale(0.5); this.input.keyboard.on('keydown-X', () => this.swapHero()); ['ONE', 'TWO', 'THREE'].forEach((k, i) => this.input.keyboard.on('keydown-' + k, () => this.swapHero(PARTY_ORDER[i]))); this.floatText = () => {};
     this.player = new Player(this, x0 + 500 / k, fy - 10); this.player.setCollideWorldBounds(true); this.player.swap(this.registry.get('hero') || 'wick');
     this.cross = this.add.image(-50, -50, 'crosshair').setDepth(100);
-    this.input.on('pointerdown', p => { if (this.player.special(p)) return; if (this.againBox.contains(p.x / RES, p.y / RES)) return this.again(); this.clickAt = this.time.now; });
+    this.input.on('pointerdown', p => { if (this.player.special(p)) return; if (this.againBox.contains(p.x / RES, p.y / RES)) return this.again(); if (this.cardBox && this.cardBox.contains(p.x / RES, p.y / RES)) return this.openPost(); this.clickAt = this.time.now; });
     const after = () => { const p = this.player; if (!p.active) return; const big = { wick: 'wickHero', sophie: 'sophieHero', wiz: 'wizHero' }[p.texture.key]; if (big) p.setTexture(big, p.frame.name); p.dress(this.time.now, this.game.loop.delta); };
     this.events.on('postupdate', after); this.events.once('shutdown', () => this.events.off('postupdate', after));
   }
@@ -91,7 +100,7 @@ class EndScene extends Phaser.Scene {
     this.cross.setPosition(ptr.x / RES, ptr.y / RES); p.update(time, delta); this.updateFog(time, delta / 1000); this.banter.update(time);
     if (p.wiz) p.wiz.update(time, Math.min(delta, 50) / 1000);
     if (p.sophie) this.playBall(time, Math.min(delta, 50) / 1000, ptr);
-    const over = this.againBox.contains(ptr.x / RES, ptr.y / RES);
+    const over = this.againBox.contains(ptr.x / RES, ptr.y / RES) || (this.cardBox && this.cardBox.contains(ptr.x / RES, ptr.y / RES));
     if (!over && !p.sophie && (ptr.leftButtonDown() || time - this.clickAt < 300) && time >= this.fireCd) {
       const w = this.cameras.main.getWorldPoint(ptr.x, ptr.y); this.clickAt = -1e9;
       if (!p.wizard && Math.abs(w.x - p.x) < 20 && Math.abs(w.y - p.y) < 16) {          // close by: daggers

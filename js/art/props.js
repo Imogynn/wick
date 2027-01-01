@@ -42,11 +42,11 @@ const PropArt = (() => {
     poly(c, p(7.8, 3.5), '#c9821a'); poly(c, p(7.1, 3.1), rad(c, -1, -1.5, 8, [[0, '#fffbe0'], [0.4, '#ffdf70'], [1, '#f0a020']]));
     p(7.1, 3.1).forEach(([x, y], k) => { if (k % 2 === 0) line(c, [[0, 0], [x * 0.9, y * 0.9]], 0.3, 'rgba(255,255,240,.8)'); });
   }
-  function sign(c) {                                         // bottom centre
+  function sign(c, bare) {                                         // bottom centre
     line(c, [[0.2, 0], [0, -9]], 1.9, '#4a2c18'); line(c, [[-0.2, 0], [-0.4, -9]], 0.6, '#8a5a34');
     soft(c, [[-7.6, -14.2], [0, -14.8], [7.4, -14.4], [7.8, -10.6], [7.2, -6.8], [0, -6.4], [-7.4, -6.9], [-7.8, -10.4]], lin(c, 0, -15, 0, -6, ['#b87a42', '#8a5229', '#58311a']));
     [[-12, 0.3], [-9.2, 0.25]].forEach(([y, w]) => line(c, [[-6.6, y], [0, y + 0.3], [6.6, y]], w, 'rgba(40,20,8,.55)')); [-5.8, 5.8].forEach(x => blob(c, x, -10.6, 0.5, 0.5, '#2f1a0d'));
-    soft(c, [[-7.8, -13.6], [-4, -15.8], [1, -15.2], [5, -16], [7.8, -13.8], [3, -13.6], [-2, -13.9]], '#f4f8ff');
+    if (!bare) soft(c, [[-7.8, -13.6], [-4, -15.8], [1, -15.2], [5, -16], [7.8, -13.8], [3, -13.6], [-2, -13.9]], '#f4f8ff');
     c.font = '900 7px Nunito, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffe08a'; c.fillText('!', 0, -8);
   }
   function orb(c, i) {
@@ -179,7 +179,7 @@ const PropArt = (() => {
     build(s) {
       const item = { outline: 0.4, hd: 8 }, S = Paint.sheet, I = Paint.image;
       S(s, 'torch', 16, 28, 12, torch, { ox: 8, oy: 14 }); S(s, 'candle', 16, 30, 9, candle, { ox: 8, oy: 30 }); S(s, 'heart', 10, 9, 3, heart, { ox: 5, oy: 5, hd: 8 });
-      I(s, 'cane', 12, 14, c => cane(c), { ox: 6, oy: 7, ...item }); I(s, 'cookie', 12, 14, c => cookie(c), { ox: 6, oy: 7, ...item }); I(s, 'sign', 20, 20, sign, { ox: 10, oy: 20, outline: 0.4 });
+      I(s, 'cane', 12, 14, c => cane(c), { ox: 6, oy: 7, ...item }); I(s, 'cookie', 12, 14, c => cookie(c), { ox: 6, oy: 7, ...item }); I(s, 'sign', 20, 20, c => sign(c), { ox: 10, oy: 20, outline: 0.4 }); I(s, 'signBare', 20, 20, c => sign(c, true), { ox: 10, oy: 20, outline: 0.4 });
       S(s, 'orb', 16, 16, 8, orb, { ox: 8, oy: 8 }); S(s, 'fire', 26, 14, 6, fire, { ox: 13, oy: 7 }); S(s, 'tree', 48, 72, 2, (c, i) => tree(c, !!i), {});
       I(s, 'spear', 20, 6, c => CharArt.spearDraw(c, 9, 3, 0, 15), { outline: 0.3 }); I(s, 'bone', 12, 8, c => CharArt.boneDraw(c, 6, 4, 0, 6), { outline: 0.3 });
       I(s, 'shard', 14, 8, c => { blob(c, 7, 4, 7, 4, rad(c, 7, 4, 7, [[0, 'rgba(130,220,255,.6)'], [1, 'rgba(100,190,255,0)']])); poly(c, [[1.5, 4], [5, 1.9], [13, 4], [5, 6.1]], lin(c, 0, 2, 0, 6, ['#ffffff', '#8bd8ff', '#3b8fe0'])); line(c, [[4, 3.6], [11, 3.9]], 0.4, '#ffffff'); }, {});

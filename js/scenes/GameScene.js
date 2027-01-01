@@ -4,7 +4,7 @@ class GameScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = data.level || 0;
-    this.checkpoint = data.checkpoint || null; this.party = !!data.party;
+    this.checkpoint = data.checkpoint || null; this.party = !!data.party; this.spring = !this.party && LEVELS[this.levelIndex].chapter === 'easter';
   }
 
   create() {
@@ -13,7 +13,7 @@ class GameScene extends Phaser.Scene {
     this.fogs = []; this.torchLights = []; this.torches = []; this.items = []; this.signs = []; this.wreaths = [];
     this.meleeCd = 0; this.fireCd = 0; this.fogCharge = 1; this.slime = null; this.candle = null; this.tree = null;
     // the ooze wakes in level 3 and hunts Wick through every level after it
-    this.slimeObj = this.levelIndex >= 2 && !this.party ? { x: 0, speed: 26 } : null;
+    this.slimeObj = this.levelIndex >= 2 && !this.party && !this.spring ? { x: 0, speed: 26 } : null;
 
     // ---------- map ----------
     const map = this.make.tilemap({ key: L.key });
@@ -61,7 +61,7 @@ class GameScene extends Phaser.Scene {
     const collected = this.registry.get('collected') || {};
     const objs = map.getObjectLayer('objects')?.objects || [];
     const prop = (o, n) => (o.properties || []).find(p => p.name === n)?.value;
-    let spawn = null; this.secrets = new Secrets(this);
+    let spawn = null; this.secrets = new Secrets(this); this.kit = this.spring ? new Easter(this) : null;
     for (const o of objs) {
       const type = o.type || o.class || o.name;
       const cx = o.x + 8, bottom = o.y + 16;
@@ -79,9 +79,9 @@ class GameScene extends Phaser.Scene {
           const id = `${L.key}:${o.id}`; if (type === 'cane' && collected[id]) break;
           this.addItem(type, cx, o.y + 9, id, true); break;
         }
-        case 'sign': { const s = this.add.image(cx, bottom, 'sign').setOrigin(0.5, 1).setDepth(5); s.text = prop(o, 'text') || ''; this.signs.push(s); break; }
+        case 'sign': { const s = this.add.image(cx, bottom, this.spring ? 'signBare' : 'sign').setOrigin(0.5, 1).setDepth(5); s.text = prop(o, 'text') || ''; this.signs.push(s); break; }
         case 'wreath': {
-          const w = this.add.sprite(cx, o.y + 8, 'wreath', 0).setDepth(5);
+          const w = this.add.sprite(cx, o.y + 8, this.spring ? 'ewreath' : 'wreath', 0).setDepth(5);
           if (this.checkpoint && Math.abs(this.checkpoint.x - cx) < 4) { w.setFrame(1); w.lit = true; }
           this.wreaths.push(w); break;
         }
@@ -99,6 +99,7 @@ class GameScene extends Phaser.Scene {
         case 'secret': this.secrets.add(o, prop(o, 'treat')); break;
         case 'musicbox': this.secrets.hang(o); break;
         case 'simon': simonAt = o; break;
+        case 'eggs': case 'nest': case 'bunny': case 'carrots': case 'roller': case 'marsh': case 'bun': case 'shell': case 'boss': if (this.kit) this.kit.add(type, o, prop); break;
         case 'slime': this.slimeObj = { x: o.x, speed: prop(o, 'speed') || 26 }; break;
       }
     }
@@ -111,11 +112,11 @@ class GameScene extends Phaser.Scene {
     if (this.candle) this.dark.hint(this.candle.x, this.candle.y - 12, 46, 0.45, 0xffe0b0);
     if (this.tree) this.dark.hint(this.tree.x + 24, this.tree.y + 36, 80, 0.4, 0xffe0b0);
     this.theme = WorldArt.build(this, map, L.key, this.levelIndex, spawn.x);
-    this.lights.setAmbientColor(0x7c7f8c); if (this.party) this.lights.ambientColor.set(1.9, 1.7, 1.5);
+    this.lights.setAmbientColor(0x7c7f8c); if (this.party) this.lights.ambientColor.set(1.9, 1.7, 1.5); if (this.spring) this.lights.ambientColor.set(1.12, 1.1, 1.06);
     this.lurkers = this.party ? { update() {} } : new Lurkers(this); this.dark.lift = this.party;          // somebody finally turned the lights on
     if (simonAt) this.simon = new Simon(this, simonAt);
     // torches in the open woods need something to hang on
-    if (!this.theme.wall) for (const t of this.torches) { const f = this.floorBelow(t.x, t.y) || this.mapH; const g = this.add.graphics().setDepth(1.5); g.fillStyle(0x1a1222).fillRect(t.x - 1.9, t.y + 6, 3.8, f - t.y - 5); g.fillStyle(0x5a4038).fillRect(t.x - 1.2, t.y + 6, 1.4, f - t.y - 5); }
+    if (!this.theme.wall && !this.spring) for (const t of this.torches) { const f = this.floorBelow(t.x, t.y) || this.mapH; const g = this.add.graphics().setDepth(1.5); g.fillStyle(0x1a1222).fillRect(t.x - 1.9, t.y + 6, 3.8, f - t.y - 5); g.fillStyle(0x5a4038).fillRect(t.x - 1.2, t.y + 6, 1.4, f - t.y - 5); }
 
     this.player = new Player(this, spawn.x, spawn.y);
     this.player.setCollideWorldBounds(true);
@@ -125,6 +126,7 @@ class GameScene extends Phaser.Scene {
     for (const t of this.torches) if (Math.abs(t.x - spawn.x) < 110) this.lightTorch(t, true);
     if (this.slimeObj) this.setupSlime();
 
+    if (this.kit) this.kit.start();
     // ---------- colliders ----------
     this.traps.start();
     const notDropping = (pl) => this.time.now >= pl.dropUntil;
@@ -140,10 +142,10 @@ class GameScene extends Phaser.Scene {
 
     // ---------- camera ----------
     const cam = this.cameras.main;
-    cam.setBackgroundColor(PAL.abyss0);
+    cam.setBackgroundColor(this.spring ? 0x7ab8e0 : PAL.abyss0);
     cam.setBounds(0, 0, this.mapW, this.mapH);
     cam.setZoom(2 * RES);
-    Gfx.grade(this);
+    Gfx.grade(this, this.spring);
     cam.startFollow(this.player, true, 0.1, 0.1);
     cam.setRoundPixels(false);
     cam.fadeIn(450, 5, 7, 13);
@@ -162,11 +164,12 @@ class GameScene extends Phaser.Scene {
     this.registry.set('maxHp', TUNE.maxHp);
     this.registry.set('fog', 1); this.registry.set('kicks', SOPHIE.kicks); this.registry.set('hero', this.player.hero);
     this.registry.set('sign', '');
+    this.registry.set('chapter', this.spring ? 'easter' : 'xmas'); this.registry.set('boss', null); this.registry.set('list', null);
     this.registry.set('levelTitle', this.title);
     if (!this.scene.isActive('Hud')) this.scene.launch('Hud');
     this.scene.bringToTop('Hud');
     this.registry.set('party', null);
-    if (this.party) { this.presents = new Presents(this); this.joyStops = () => this.presents.stops(); this.presents.start(); Sound.stopMusic(); } else { this.presents = this.joyStops = null; Sound.play(Secrets.tune(this.registry, this.levelIndex)); }
+    if (this.party) { this.presents = new Presents(this); this.joyStops = () => this.presents.stops(); this.presents.start(); Sound.stopMusic(); } else { this.presents = null; this.joyStops = this.kit ? () => this.kit.stops() : null; Sound.play(Secrets.tune(this.registry, this.levelIndex)); }
   }
 
   // =====================================================================
@@ -223,14 +226,14 @@ class GameScene extends Phaser.Scene {
       if (f.wild) p.wiz.trail(f); else this.trailEm.emitParticleAt(f.x, f.y, 2);
       for (const t of this.torches) if (!t.lit && f.wild !== 'spritz' && Math.abs(f.x - t.x) < 9 && Math.abs(f.y - (t.y - 2)) < 10) this.lightTorch(t);
       this.socks.hit(f.x, f.y);
-      if (this.traps.hit(f) || (this.simon && this.simon.hit(f))) this.fizzle(f);
+      if (this.traps.hit(f) || (this.kit && this.kit.hit(f)) || (this.simon && this.simon.hit(f))) this.fizzle(f);
     }
 
     this.friends.update(time, dt); if (p.wiz) p.wiz.update(time, dt); this.updateFog(time, dt); this.charges(time);
     this.updateInteractables(time);
     this.sight.update(p.sophie && !p.dead, dt); this.banter.update(time);
     this.secrets.update(time); if (this.presents) this.presents.update(time, dt);
-    this.cull(); this.traps.update(time, dt); this.lurkers.update(time); this.socks.update(time, dt); if (this.simon) this.simon.update(time);
+    this.cull(); this.traps.update(time, dt); this.lurkers.update(time); this.socks.update(time, dt); if (this.simon) this.simon.update(time); if (this.kit) this.kit.update(time, dt);
     if (this.slime) this.updateSlime(time, dt);
 
     // pits
@@ -238,13 +241,13 @@ class GameScene extends Phaser.Scene {
 
     // lights
     if (this.useLights) {
-      this.playerLight.setPosition(p.x, p.y - 4);
+      this.playerLight.setPosition(p.x, p.y - 4); if (this.spring) this.playerLight.intensity = 0.72 * (1 - 0.9 * this.dark.dayAt(p.x, p.y - 4));
       for (const t of this.torchLights) if (Math.random() < 0.03) this.emberEm.emitParticleAt(t.light.x, t.light.y - 5, 1);
       for (const t of this.torchLights) t.light.intensity = t.base + Math.sin(time / 90 + t.seed) * 0.12 + Math.sin(time / 37 + t.seed * 3) * 0.08;
     }
     // look ahead a little in the direction Wick faces
     const cam = this.cameras.main;
-    cam.followOffset.x = Phaser.Math.Linear(cam.followOffset.x, this.simon && this.simon.busy ? 0 : -p.facing * 28, 0.04);
+    cam.followOffset.x = Phaser.Math.Linear(cam.followOffset.x, (this.simon && this.simon.busy) || (this.kit && this.kit.busy) ? 0 : -p.facing * 28, 0.04);
   }
 
   // =====================================================================
@@ -293,7 +296,7 @@ class GameScene extends Phaser.Scene {
 
   // characters pick up the colour of nearby light, so they sit in the scene without losing readability
   lightTint(x, y) {
-    let r = 0.66, g = 0.7, b = 0.84;
+    const day = this.dark ? this.dark.dayAt(x, y) : 0; let r = 0.66 + day * 0.34, g = 0.7 + day * 0.3, b = 0.84 + day * 0.14;
     for (const l of this.lights.lights) { const dx = l.x - x, dy = l.y - y, k = 1 - (dx * dx + dy * dy) / (l.radius * l.radius * 1.3); if (k > 0) { const q = k * l.intensity * 0.5; r += l.color.r * q; g += l.color.g * q; b += l.color.b * q; } }
     const c = v => Math.min(255, v * 255) | 0;
     return c(r) << 16 | c(g) << 8 | c(b);
@@ -482,8 +485,9 @@ class GameScene extends Phaser.Scene {
     const near = (o, rx, ry) => Math.abs(o.x - p.x) < rx && Math.abs(o.y - p.y) < ry;
 
     for (const it of this.items) {
-      if (!it.active || (it.hidden && !(it.ghost > this.time.now)) || !near(it, 11, 14)) continue;
-      if (it.kind === 'cane') {
+      if (!it.active || (it.hidden && !(it.ghost > this.time.now)) || !(near(it, 11, 14) || it.grabbed > this.time.now)) continue;
+      if (it.kind === 'egg') { this.kit.keep(it.id); this.kit.count(); Sound.sfx.cane(); this.sparkEm.explode(6, it.x, it.y); it.destroy(); }
+      else if (it.kind === 'cane') {
         const col = this.registry.get('collected') || {}; col[it.id] = true; this.registry.set('collected', col);
         this.registry.set('canes', (this.registry.get('canes') || 0) + (it.worth || 1));
         Sound.sfx.cane(); this.sparkEm.explode(6, it.x, it.y); this.floatText(it.x, it.y - 6, '+' + (it.worth || 1), it.worth ? '#a8f0c0' : '#e8e0c8', it.worth ? 8 : 6);
@@ -492,7 +496,7 @@ class GameScene extends Phaser.Scene {
         const col = this.registry.get('collected') || {}; col[it.id] = true; this.registry.set('collected', col);
         const n = Object.keys(col).filter(k => k.endsWith(':stuffy')).length;
         p.hp = TUNE.maxHp * 2; this.registry.set('hp', p.hp); Sound.sfx.star(); this.sparkEm.explode(20, it.x, it.y); this.shockring(it.x, it.y, 0xffe6b0, 1.2);
-        this.floatText(it.x, it.y - 14, `${STUFFIES[this.levelIndex]}! ${n} of ${LEVELS.length}`, '#ffe6b0', 8, 2200); it.destroy();
+        this.floatText(it.x, it.y - 14, `${STUFFIES[this.levelIndex]}! ${n} of ${XMAS}`, '#ffe6b0', 8, 2200); it.destroy();
       } else if (it.kind === 'cookie' && p.hp < TUNE.maxHp * 2) {
         p.hp = Math.min(TUNE.maxHp * 2, p.hp + 2); this.registry.set('hp', p.hp);
         Sound.sfx.cookie(); this.floatText(it.x, it.y - 6, '+ heart', '#d8b080', 6);
@@ -549,6 +553,7 @@ class GameScene extends Phaser.Scene {
       'Ye outran the ooze! My hooves were shakin\'!',                 // III. The Hungering Ooze
       'Brr! Ye melted that whole vault. Udderly brilliant!',          // IV. The Frozen Vault
       "Twigs and blights, and ye didnae get a splinter! Bonnie!",      // V. The Blighted Grove
+      '', 'Eggs-ellent! ...Sorry. I had tae.', 'Out of one hole and into another! Ye\'re a natural, hen!', 'Runnin\' on eggs, and no\' a shell broken! Who\'s this B, then?',          // Easter
     ];
     const cheer = cheers[this.levelIndex] || 'You did great!';
     this.time.delayedCall(300, () => this.registry.set('cheer', { text: cheer, t: Date.now() }));
@@ -562,7 +567,8 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.fadeOut(600, 5, 7, 13);
     this.cameras.main.once('camerafadeoutcomplete', () => {
       if (this.party) this.finishGame();
-      else if (this.levelIndex + 1 < LEVELS.length) this.scene.restart({ level: this.levelIndex + 1 });
+      else if (this.spring && this.levelIndex + 1 === LEVELS.length) { this.registry.set('endTime', Date.now()); this.scene.stop('Hud'); this.scene.start('EasterEnd'); }
+      else if (this.levelIndex + 1 !== XMAS) this.scene.restart({ level: this.levelIndex + 1 });
       else { this.registry.set('endTime', Date.now()); this.scene.restart({ level: this.levelIndex, party: true }); }
     });
   }
@@ -716,7 +722,7 @@ class GameScene extends Phaser.Scene {
   torchTreats(t, quiet) {
     const near = this.items.filter(it => it.active && it.hidden && it.kind !== 'stuffy' && Math.abs(it.x - t.x) < 120 && Math.abs(it.y - t.y) < 100);
     near.forEach((it, i) => this.time.delayedCall(quiet ? 0 : 250 + i * 120, () => it.active && this.revealItem(it, quiet)));
-    if (near.length) return;
+    if (near.length || this.spring) return;
     const roll = frac(Math.sin(t.index * 12.9898 + this.levelIndex * 78.233) * 43758.5453);
     if (roll > 0.6) return;
     const kind = frac(roll * 97.13) < 0.72 ? 'cane' : 'cookie';
@@ -748,7 +754,7 @@ class GameScene extends Phaser.Scene {
   // the whole string of lights comes on at once, and for an instant it's all teeth
   mimicScare(m) {
     Sound.sfx.mimicSting(this.panOf(m.x));
-    const f = this.add.image(m.x, m.y - 2, 'mimicface').setDepth(48).setScale(1.2).setAlpha(1);
+    const f = this.add.image(m.x, m.y - 2, this.spring ? 'eggface' : 'mimicface').setDepth(48).setScale(1.2).setAlpha(1);
     this.tweens.add({ targets: f, scale: 5.2, duration: 210, ease: 'Expo.out' }); this.tweens.add({ targets: f, alpha: 0, duration: 200, delay: 170, onComplete: () => f.destroy() });
     this.flare(m.x, m.y, 0xff5a3a, 4); this.shockring(m.x, m.y, 0xffd040, 2.2);
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, b = this.add.image(m.x, m.y, 'glow').setScale(0.3).setTint([0xff4a40, 0xffd040, 0x40ffb0, 0x50a8ff][i % 4]).setBlendMode('ADD').setDepth(47); this.tweens.add({ targets: b, x: m.x + Math.cos(a) * 62, y: m.y + Math.sin(a) * 46, alpha: 0, duration: 420 + (i % 3) * 90, ease: 'Cubic.out', onComplete: () => b.destroy() }); }
@@ -757,11 +763,11 @@ class GameScene extends Phaser.Scene {
 
   // a defeated mimic coughs up what was really inside the box
   mimicLoot(m) {
-    const kind = Math.random() < 0.6 ? 'cookie' : 'cane';
+    const kind = this.spring || Math.random() < 0.6 ? 'cookie' : 'cane';
     const id = `${LEVELS[this.levelIndex].key}:mimic${m.oid}`;
     if (kind === 'cane' && (this.registry.get('collected') || {})[id]) return;
     const floorY = this.floorBelow(m.x, m.y) ?? m.body.bottom;
-    const it = this.addItem(kind, m.x, m.y, id, true);
+    const it = this.addItem(kind, m.x, m.y, id, true); if (this.spring) it.setTexture('bun');
     it.setVisible(true); this.tweens.killTweensOf(it);
     this.tweens.add({ targets: it, y: floorY - 9, duration: 550, ease: 'Bounce.out', onComplete: () => {
       it.hidden = false; this.tweens.add({ targets: it, y: it.y - 2, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

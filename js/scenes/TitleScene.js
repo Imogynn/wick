@@ -8,11 +8,12 @@ function nightScape(scene, theme) {
     Paint.bake(scene, k + 'ledge', cv, W, 110);
   }
   scene.add.image(0, 0, k + 'sky').setOrigin(0);
-  const par = [0, 1, 2].map(i => scene.add.image(-80, i * 6, k + i).setOrigin(0).setTint(0xa4a8b8));
+  const par = [0, 1, 2].map(i => scene.add.image(-80, i * 6, k + i).setOrigin(0).setTint(T.day ? 0xffffff : 0xa4a8b8));
   const mist = scene.add.tileSprite(W / 2, 430, W, 128, 'mist').setTint(T.mist).setAlpha(0.35).setBlendMode('SCREEN');
-  scene.add.image(0, 432, k + 'ledge').setOrigin(0).setTint(0x6c7284);
+  scene.add.image(0, 432, k + 'ledge').setOrigin(0).setTint(T.day ? 0x7cc45a : 0x6c7284);
+  if (T.day) scene.add.graphics().fillGradientStyle(0x6cbc4c, 0x6cbc4c, 0x3c8a40, 0x3c8a40, 0, 0, 1, 1).fillRect(0, 462, W, 30).fillGradientStyle(0x3c8a40, 0x3c8a40, 0x2a6a36, 0x2a6a36, 1).fillRect(0, 492, W, 60);
   const snow = (n, s, v, d) => scene.add.particles(0, 0, 'px', { x: { min: -20, max: W + 160 }, y: -10, lifespan: 16000, speedY: { min: v, max: v * 1.7 }, speedX: { min: -34, max: -8 }, scale: { min: s * 0.5, max: s }, alpha: { min: 0.35, max: 0.95 }, frequency: n, advance: 14000 }).setDepth(d);
-  snow(110, 0.8, 34, 0); snow(700, 2.6, 60, 5);
+  if (T.day) { snow(500, 1.6, 20, 0).setParticleTint(T.petal); snow(1400, 2.8, 30, 5).setParticleTint(T.petal); } else { snow(110, 0.8, 34, 0); snow(700, 2.6, 60, 5); }
   return time => { par.forEach((p, i) => { p.x = -80 + Math.sin(time / 9000) * (6 + i * 13); }); mist.tilePositionX = time * 0.012; };
 }
 
@@ -20,6 +21,7 @@ class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 
   create() {
+    this.started = false;
     uiCamera(this); Gfx.grade(this);
     const W = VIEW_W, H = VIEW_H;
     this.cameras.main.setBackgroundColor(PAL.abyss0);
@@ -44,7 +46,7 @@ class TitleScene extends Phaser.Scene {
     const CARDS = {
       wick: [['A  D', 'move'], ['SPACE', 'jump, and again in mid-air'], ['S', 'duck'], ['LEFT CLICK', 'firebolt'], ['RIGHT CLICK', 'fog cloud'], ['GET CLOSE', 'daggers']],
       sophie: [['A  D', 'move. Run at walls!'], ['SPACE', 'jump, then dash twice'], ['S', 'block, or hook a ledge'], ['LEFT CLICK', 'kick, up to six bounces'], ['RIGHT CLICK', 'pure joy'], ['GET CLOSE', 'cricket bat']],
-      wizard: [['A  D', 'move, in large boots'], ['SPACE', 'jump, and again in mid-air'], ['LEFT CLICK', 'wild magic, or pie'], ['RIGHT CLICK', 'teleport, mostly'], ['BOTH CLICKS', 'the whole fair'], ['GET CLOSE', 'ow']],
+      wizard: [['A  D', 'move, in large boots'], ['SPACE', 'jump, and again in mid-air'], ['LEFT CLICK', 'wild magic, or pie'], ['RIGHT CLICK', 'teleport, mostly'], ['BOTH CLICKS', 'the whole fair'], ['SPARE HAND', 'fetches, lights, points']],
     };
     const panel = this.add.graphics(); panel.fillStyle(0x080c20, 0.5).fillRoundedRect(98, 236, 360, 226, 18).lineStyle(1.2, 0xffffff, 0.12).strokeRoundedRect(98, 236, 360, 226, 18);
     const who = this.add.text(278, 254, '', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '17px', color: '#ffe08a', padding: { x: 8, y: 4 } }).setOrigin(0.5);
@@ -58,11 +60,16 @@ class TitleScene extends Phaser.Scene {
     this.show(this.registry.get('hero') || 'wick');
     this.input.keyboard.on('keydown-X', () => { if (this.started) return; Sound.init(); Sound.sfx.swap(); this.show(PARTY_ORDER[(PARTY_ORDER.indexOf(this.hero) + 1) % 3]); const t = { wick: this.wick, sophie: this.soph, wizard: this.wiz }[this.hero]; this.tweens.killTweensOf(t); t.setScale(6.4); this.tweens.add({ targets: t, scaleY: { from: 5.5, to: 6.4 }, scaleX: { from: 7.1, to: 6.4 }, duration: 260, ease: 'Back.out' }); });
 
+    // for now you can go straight to Easter, or to the end of Christmas
+    const pc = this.add.image(862, 96, 'postcard').setScale(0.95).setAngle(6); this.tweens.add({ targets: pc, angle: 2, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); this.pcBox = new Phaser.Geom.Rectangle(788, 42, 150, 148);
+    [['E', 'straight to Easter', 164], ['K', 'skip to the end of Christmas', 188]].forEach(([k, v, y]) => this.add.text(938, y, `${k}   ${v}`, { ...TXT, fontStyle: '900', fontSize: '13px', color: '#ffe8b0', stroke: '#0a0a1c', strokeThickness: 4 }).setOrigin(1, 0.5));
+    this.input.keyboard.once('keydown-E', () => this.begin(XMAS)); this.input.keyboard.once('keydown-K', () => this.begin('end'));
+
     const go = this.add.text(278, 490, 'Click to begin', { ...TXT, fontFamily: FONT_TITLE, fontStyle: '900', fontSize: '24px', color: '#d8ccb4', padding: { x: 14, y: 8 }, shadow: { color: '#a0461a', blur: 12, fill: true } }).setOrigin(0.5);
     this.tweens.add({ targets: go, alpha: 0.35, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     this.input.mouse.disableContextMenu();
-    this.input.once('pointerdown', () => this.begin());
+    this.input.once('pointerdown', p => this.begin(this.pcBox.contains(p.x / RES, p.y / RES) ? XMAS : undefined));
     this.input.keyboard.once('keydown-SPACE', () => this.begin());
     this.input.keyboard.once('keydown-ENTER', () => this.begin());
     if (/[?&]autostart/.test(location.search)) this.time.delayedCall(100, () => this.begin());
@@ -74,15 +81,12 @@ class TitleScene extends Phaser.Scene {
     this.halo.setAlpha(0.5 + Math.sin(time / 90) * 0.05 + Math.sin(time / 37) * 0.04);
   }
 
-  begin() {
+  begin(where) {
     if (this.started) return; this.started = true;
     Sound.init();
     Sound.sfx.candle();
-    this.registry.set('canes', 0);
-    this.registry.set('deaths', 0);
-    this.registry.set('collected', {}); this.registry.set('eggs', {}); this.registry.set('ledges', {}); this.registry.set('tune', null);
-    this.registry.set('startTime', Date.now());
+    const level = typeof where === 'number' ? where : START_LEVEL; freshRun(this.registry, 0);
     this.cameras.main.fadeOut(400, 5, 7, 13);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Game', { level: START_LEVEL, party: /[?&]party/.test(location.search) }));
+    this.cameras.main.once('camerafadeoutcomplete', () => where === 'end' ? this.scene.start('End') : this.scene.start('Game', { level, party: /[?&]party/.test(location.search) }));
   }
 }

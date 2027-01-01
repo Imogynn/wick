@@ -25,12 +25,26 @@ const LEVELS = [
   { key: 'level4', file: 'maps/level4.tmj', music: 'carol' },
   { key: 'level5', file: 'maps/level5.tmj', music: 'chase' },
   { key: 'level6', file: 'maps/level6.tmj', music: 'carol' },
+  // the Easter postcard
+  { key: 'easter1', file: 'maps/easter1.tmj', music: 'spring', chapter: 'easter' },
+  { key: 'easter2', file: 'maps/easter2.tmj', music: 'spring', chapter: 'easter' },
+  { key: 'easter3', file: 'maps/easter3.tmj', music: 'spring', chapter: 'easter' },
+  { key: 'easter4', file: 'maps/easter4.tmj', music: 'mountain', chapter: 'easter' },
 ];
+const XMAS = 6;                                                            // how many of those are Christmas
+const chapterStart = level => level >= XMAS ? XMAS : 0;
+// a clean slate. Starting Easter over doesn't forget Christmas
+function freshRun(registry, level) {
+  const keep = level >= XMAS ? Object.fromEntries(Object.entries(registry.get('collected') || {}).filter(([k]) => !k.startsWith('easter'))) : {};
+  registry.set('canes', 0); registry.set('deaths', 0); registry.set('collected', keep); registry.set('startTime', Date.now()); registry.set('endTime', null); registry.set('levelTitle', '');
+  if (level < XMAS) { registry.set('eggs', {}); registry.set('ledges', {}); registry.set('tune', null); }
+}
 
 const TUNE = {
   gravity: 900, fallGravityExtra: 320, maxFall: 420,
   runSpeed: 118, crawlSpeed: 0, accelGround: 1200, decelGround: 1500, accelAir: 750,
-  jumpV: 320, doubleJumpV: 290, jumpCutV: 130, coyote: 0.09, jumpBuffer: 0.12,
+  jumpV: 320, doubleJumpV: 290, jumpCutV: 130, coyote: 0.13, jumpBuffer: 0.16,
+  hang: 420, hangV: 55, corner: 6, lip: 7,                     // jumps forgive: a little float at the top while you hold it, a nudge round a corner you bump (px), a hand up when you just miss a ledge (px)
   maxHp: 5, invulnMs: 1200,
   fireCooldown: 280, fireSpeed: 250, fireLife: 700,
   fogRadius: 46, fogDuration: 6000, fogRefill: 10,            // refill in seconds
@@ -38,4 +52,4 @@ const TUNE = {
 };
 
 const DEBUG = /[?&]debug/.test(location.search);
-const START_LEVEL = (() => { const m = /[?&]level=(\d)/.exec(location.search); return m ? Math.max(0, Math.min(LEVELS.length - 1, +m[1] - 1)) : 0; })();
+const START_LEVEL = (() => { const m = /[?&]level=(\d+)/.exec(location.search); return m ? Math.max(0, Math.min(LEVELS.length - 1, +m[1] - 1)) : 0; })();

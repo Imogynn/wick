@@ -10,6 +10,8 @@ const ENEMY_DEFS = {
   // frost imps that spit a fan of slow ice shards. Frames: 0-1 fly, 2 cast, 3 hurt
   mephit: { tex: 'mephit', hp: 2, w: 10, h: 10, fly: true, anim: 'mephit-fly', cd: [2600, 3400], windup: 550, shot: 'shard', hurtFrame: 3 },
   // tiny angry walking trees that rush in packs. Frames: 0-1 walk, 2 lunge, 3 hurt
+  // a jelly with things in it. Hops
+  cube: { tex: 'cube', feet: 12, hp: 5, w: 19, h: 20, anim: 'cube-walk', speed: 24, hurtFrame: 3, bite: 2, reach: 21 },
   blight: { tex: 'blight', feet: 8, hp: 1, w: 8, h: 12, anim: 'blight-walk', speed: 55, hurtFrame: 3 },
 };
 
@@ -35,7 +37,9 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.shadow = scene.add.image(x, y, 'shadow').setDepth(5).setVisible(false);
     this.setDepth(10);
     if (d.anim) this.play(d.anim); else this.setFrame(0);
-    this.disguised = kind === 'mimic';
+    this.disguised = kind === 'mimic'; if (scene.spring && kind === 'mimic') this.setTexture('eggmimic', 0);
+    // it's Easter, so they're in costume
+    const at = scene.spring && { goblin: [2, -18.5], hobgoblin: [2.4, -22.5], kobold: [1.6, -18], skeleton: [2.4, -21.5], bat: [0, -5], blight: [0.8, -13] }[kind]; if (at) { this.ears = scene.add.image(x, y, 'ears').setDepth(10.1).setScale(kind === 'bat' || kind === 'blight' ? 0.7 : 0.9); this.earAt = at; }
     this.biting = false; this.bitten = false;
     const eye = EYES[kind];
     this.eyes = eye ? eye.slice(1).map(() => scene.add.image(x, y, 'eye').setTint(eye[0]).setBlendMode('ADD').setDepth(34)) : [];
@@ -75,7 +79,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.kind === 'bat') return this.updateBat(time, engaged);
     if (this.kind === 'mephit') return this.updateMephit(time, engaged);
     if (this.kind === 'mimic') return this.updateMimic(time, engaged, dx);
-    if (this.kind === 'blight') return this.updateBlight(time, engaged, dx);
+    if (this.kind === 'blight' || this.kind === 'cube') return this.updateBlight(time, engaged, dx);
 
     this.setFlipX(this.facing < 0);
 
@@ -258,7 +262,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
         this.facing = b.velocity.x >= 0 ? 1 : -1;
       } else b.setVelocityX(0);
     } else if (this.state === 'lunge') {
-      this.tryBite(16, 1);
+      this.tryBite(d.reach || 16, d.bite || 1);
       if (time >= this.stateUntil || (b.blocked.down && time > this.stateUntil - 450)) {
         this.state = 'idle'; this.biting = false; this.nextAttack = time + 900; this.play(d.anim, true);
       }
@@ -293,6 +297,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (!this.alive) return;
     this.alive = false;
     const s = this.scene;
+    if (this.ears) { const e = this.ears; s.tweens.add({ targets: e, y: e.y - 26, angle: 260, alpha: 0, duration: 620, ease: 'Quad.out', onComplete: () => e.destroy() }); }
     this.bar.destroy(); this.q.destroy(); this.shadow.destroy(); this.eyes.forEach(e => e.destroy()); if (this.bulbs) { this.bulbs.forEach(b => b.destroy()); this.scene.lights.removeLight(this.glare); }
     this.body.enable = false;
     if (!silent) { Sound.sfx.enemyDie(s.panOf(this.x)); s.poof(this.x, this.y); if (this.kind === 'mimic') s.mimicLoot(this); }
@@ -301,6 +306,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   // runs after physics: in the dark only the eyes are left, slowly shifting and now and then blinking out
   glint(time) {
+    if (this.ears && this.alive) { const d = this.flipX ? -1 : 1, t2 = time / 260 + this.seed; this.ears.setPosition(this.x + this.earAt[0] * d, this.y + (this.def.fly ? 0 : this.def.feet) + this.earAt[1] + (this.frame.name >= 4 ? Math.sin(t2 * 2) * 0.3 : 0)).setFlipX(d < 0).setRotation(Math.sin(t2) * 0.08 - this.body.velocity.x * 0.002).setTint(this.tintTopLeft).setAlpha(this.alpha); this.ears.tintFill = this.tintFill; }
     if (!this.alive || !this.eyes.length) return;
     if (this.kind === 'mimic') return this.glintMimic(time);
     const lit = this.scene.dark.level(this.x, this.body.center.y), t = time / 1000 + this.seed * 7, shut = time < this.stunUntil || (t % (3.1 + this.seed * 0.3)) < 0.13;
@@ -316,7 +322,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.bulbs) { this.bulbs.forEach((b, i) => { const on = (Math.floor(time / 85) + i) % 3; b.setPosition(this.x + b.bx, this.y + b.by).setAlpha(this.disguised ? 0 : on ? 0.95 : 0.25); }); this.glare.setPosition(this.x, this.y); this.glare.intensity = this.disguised ? 0 : 1.1 + (Math.floor(time / 85) % 2) * 0.5; }
   }
   lightUp() {
-    if (this.bulbs) return; const s = this.scene;
+    if (this.bulbs) return; const s = this.scene; if (s.spring) { this.bulbs = []; this.glare = s.lights.addLight(this.x, this.y, 60, 0xff7a50, 0); return; }
     this.bulbs = [[-0.5, -6.4, 0xff4a40], [4.4, -4.6, 0xffd040], [6.4, 0.6, 0x40ffb0], [4.6, 4.4, 0xff4a40], [-4.4, 4.6, 0x50a8ff], [-6.4, 0.6, 0xffd040], [-5.6, -4.4, 0x40ffb0]].map(([bx, by, c]) => { const b = s.add.image(this.x + bx, this.y + by, 'glow').setScale(0.2).setTint(c).setBlendMode('ADD').setDepth(44); b.bx = bx; b.by = by; return b; });
     this.glare = s.lights.addLight(this.x, this.y, 135, 0xff7a50, 1.4);
   }
